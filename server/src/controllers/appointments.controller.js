@@ -1,7 +1,5 @@
-const { PrismaClient } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 const { sendSuccess, sendError } = require("../utils/response");
-
-const prisma = new PrismaClient();
 
 // ── BOOK APPOINTMENT (Patient only) ───────────────
 const bookAppointment = async (req, res) => {
@@ -88,13 +86,27 @@ const updateAppointmentStatus = async (req, res) => {
   try {
     const { status, notes } = req.body;
 
-    const appointment = await prisma.appointment.update({
+    const doctor = await prisma.doctor.findUnique({ where: { userId: req.user.id } });
+    if (!doctor) return sendError(res, 404, "Doctor profile not found.");
+
+    const appointment = await prisma.appointment.findUnique({
+      where: { id: req.params.id },
+      include: { patient: true, doctor: true },
+    });
+
+    if (!appointment) return sendError(res, 404, "Appointment not found.");
+
+    if (appointment.doctorId !== doctor.id) {
+      return sendError(res, 403, "Forbidden. You can only update your own appointments.");
+    }
+
+    const updated = await prisma.appointment.update({
       where: { id: req.params.id },
       data: { status, notes },
       include: { patient: true, doctor: true },
     });
 
-    return sendSuccess(res, 200, "Appointment updated successfully.", appointment);
+    return sendSuccess(res, 200, "Appointment updated successfully.", updated);
   } catch (err) {
     console.error(err);
     return sendError(res, 500, "Something went wrong.");
@@ -107,6 +119,8 @@ const cancelAppointment = async (req, res) => {
     const patient = await prisma.patient.findUnique({
       where: { userId: req.user.id },
     });
+
+    if (!patient) return sendError(res, 404, "Patient profile not found.");
 
     const appointment = await prisma.appointment.findUnique({
       where: { id: req.params.id },

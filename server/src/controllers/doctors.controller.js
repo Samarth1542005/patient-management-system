@@ -1,7 +1,5 @@
-const { PrismaClient } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 const { sendSuccess, sendError } = require("../utils/response");
-
-const prisma = new PrismaClient();
 
 // ── GET OWN PROFILE (Doctor) ──────────────────────
 const getMyProfile = async (req, res) => {

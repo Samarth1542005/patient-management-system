@@ -8,12 +8,14 @@ const {
 } = require("../controllers/prescriptions.controller");
 const verifyToken = require("../middlewares/verifyToken");
 const checkRole = require("../middlewares/checkRole");
+const validate = require("../middlewares/validate");
+const { createPrescriptionSchema } = require("../validators/prescription.validator");
 
 // ── Patient routes ────────────────────────────────
 router.get("/my", verifyToken, checkRole("PATIENT"), getMyPrescriptions);
 
 // ── Doctor routes ─────────────────────────────────
-router.post("/", verifyToken, checkRole("DOCTOR"), createPrescription);
+router.post("/", verifyToken, checkRole("DOCTOR"), validate(createPrescriptionSchema), createPrescription);
 router.get("/patient/:patientId", verifyToken, checkRole("DOCTOR"), getPatientPrescriptions);
 
 // ── Shared routes ─────────────────────────────────

@@ -1,11 +1,10 @@
 const express = require("express");
 const router = express.Router();
-const { PrismaClient } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 const verifyToken = require("../middlewares/verifyToken");
 const { sendSlotSuggestionEmail } = require("../services/emailService");
 const { sendSlotSuggestionWhatsApp } = require("../services/smsService");
-
-const prisma = new PrismaClient();
+const { sendSuccess, sendError } = require("../utils/response");
 
 // POST /api/appointments/:id/suggest-slots
 router.post("/:id/suggest-slots", verifyToken, async (req, res) => {
@@ -13,7 +12,7 @@ router.post("/:id/suggest-slots", verifyToken, async (req, res) => {
   const { suggestedSlots, doctorMessage } = req.body;
 
   if (!suggestedSlots || !Array.isArray(suggestedSlots) || suggestedSlots.length === 0) {
-    return res.status(400).json({ error: "Please provide at least one suggested slot." });
+    return sendError(res, 400, "Please provide at least one suggested slot.");
   }
 
   try {
@@ -27,16 +26,16 @@ router.post("/:id/suggest-slots", verifyToken, async (req, res) => {
     });
 
     if (!appointment) {
-      return res.status(404).json({ error: "Appointment not found." });
+      return sendError(res, 404, "Appointment not found.");
     }
 
     // Only the doctor of this appointment can suggest slots
     if (appointment.doctor.userId !== req.user.id) {
-      return res.status(403).json({ error: "Unauthorized." });
+      return sendError(res, 403, "Forbidden. You can only suggest slots for your own appointments.");
     }
 
     if (appointment.status !== "PENDING") {
-      return res.status(400).json({ error: "Only PENDING appointments can be declined." });
+      return sendError(res, 400, "Only PENDING appointments can be declined.");
     }
 
     // Update appointment status + create SlotSuggestion in a transaction
@@ -91,14 +90,13 @@ router.post("/:id/suggest-slots", verifyToken, async (req, res) => {
       }
     }
 
-    res.json({
-      message: "Appointment declined and suggested slots sent to patient.",
+    return sendSuccess(res, 200, "Appointment declined and suggested slots sent to patient.", {
       appointment: updatedAppointment,
       slotSuggestion,
     });
   } catch (err) {
     console.error("suggest-slots error:", err);
-    res.status(500).json({ error: "Internal server error." });
+    return sendError(res, 500, "Internal server error.");
   }
 });
 

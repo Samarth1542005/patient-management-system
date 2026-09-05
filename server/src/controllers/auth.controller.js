@@ -1,12 +1,6 @@
-const { createClient } = require("@supabase/supabase-js");
-const { PrismaClient } = require("@prisma/client");
+const prisma = require("../lib/prisma");
+const supabase = require("../lib/supabase");
 const { sendSuccess, sendError } = require("../utils/response");
-
-const prisma = new PrismaClient();
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_ANON_KEY
-);
 
 // ── SIGNUP ────────────────────────────────────────
 const signup = async (req, res) => {
@@ -26,33 +20,41 @@ const signup = async (req, res) => {
 
     const supabaseUserId = data.user.id;
 
-    const user = await prisma.user.create({
-      data: {
-        id: supabaseUserId,
-        email,
-        role,
-      },
-    });
+    try {
+      await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            id: supabaseUserId,
+            email,
+            role,
+          },
+        });
 
-    if (role === "DOCTOR") {
-      await prisma.doctor.create({
-        data: {
-          userId: user.id,
-          name,
-          specialization: req.body.specialization || "General",
-          qualification: req.body.qualification || "MBBS",
-          experience: parseInt(req.body.experience) || 0,
-        },
+        if (role === "DOCTOR") {
+          await tx.doctor.create({
+            data: {
+              userId: user.id,
+              name,
+              specialization: req.body.specialization || "General",
+              qualification: req.body.qualification || "MBBS",
+              experience: parseInt(req.body.experience) || 0,
+            },
+          });
+        } else if (role === "PATIENT") {
+          await tx.patient.create({
+            data: {
+              userId: user.id,
+              name,
+              dob: req.body.dob ? new Date(req.body.dob) : new Date(),
+              gender: req.body.gender || "OTHER",
+            },
+          });
+        }
       });
-    } else if (role === "PATIENT") {
-      await prisma.patient.create({
-        data: {
-          userId: user.id,
-          name,
-          dob: new Date(req.body.dob) || new Date(),
-          gender: req.body.gender || "OTHER",
-        },
-      });
+    } catch (dbError) {
+      // Rollback Supabase user if Prisma fails (requires SUPABASE_SERVICE_ROLE_KEY to work properly)
+      await supabase.auth.admin.deleteUser(supabaseUserId).catch(console.error);
+      throw dbError; // Let the outer catch handle it
     }
 
     return sendSuccess(res, 201, "Account created successfully. Please check your email to verify your account.");
@@ -104,12 +106,8 @@ const login = async (req, res) => {
 
 // ── LOGOUT ────────────────────────────────────────
 const logout = async (req, res) => {
-  try {
-    await supabase.auth.signOut();
-    return sendSuccess(res, 200, "Logged out successfully.");
-  } catch (err) {
-    return sendError(res, 500, "Something went wrong during logout.");
-  }
+  // JWT is stateless on the server side, so we just return success
+  return sendSuccess(res, 200, "Logged out successfully.");
 };
 
 // ── RESEND VERIFICATION ───────────────────────────

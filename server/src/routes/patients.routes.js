@@ -11,10 +11,12 @@ const {
 } = require("../controllers/patients.controller");
 const verifyToken = require("../middlewares/verifyToken");
 const checkRole = require("../middlewares/checkRole");
+const validate = require("../middlewares/validate");
+const { updatePatientProfileSchema } = require("../validators/patient.validator");
 
 // ── Patient routes ────────────────────────────────
 router.get("/me", verifyToken, checkRole("PATIENT"), getMyProfile);
-router.patch("/me", verifyToken, checkRole("PATIENT"), updateMyProfile);
+router.patch("/me", verifyToken, checkRole("PATIENT"), validate(updatePatientProfileSchema), updateMyProfile);
 
 // ── Doctor only routes ────────────────────────────
 router.get("/", verifyToken, checkRole("DOCTOR"), getAllPatients);

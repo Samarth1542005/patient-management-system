@@ -6,17 +6,6 @@ const analyzeSymptoms = async (req, res) => {
 
   if (!symptoms) return sendError(res, 400, "Symptoms are required.");
 
-  const prompt = `You are a medical assistant AI. A patient has described the following symptoms: "${symptoms}"
-
-Analyze these symptoms and respond ONLY with a valid JSON object in this exact format, no extra text:
-{
-  "possibleConditions": ["condition1", "condition2", "condition3"],
-  "severity": "low" or "medium" or "high",
-  "recommendedDoctor": "type of specialist",
-  "advice": "brief practical advice in 2-3 sentences",
-  "warning": "only include this field if symptoms are serious and need immediate attention, otherwise omit this field"
-}`;
-
   try {
     const response = await fetch(
       "https://api.groq.com/openai/v1/chat/completions",
@@ -27,8 +16,24 @@ Analyze these symptoms and respond ONLY with a valid JSON object in this exact f
           "Authorization": `Bearer ${process.env.GROQ_API_KEY}`,
         },
         body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
-          messages: [{ role: "user", content: prompt }],
+          model: "qwen/qwen3.8-27b",
+          messages: [
+            {
+              role: "system",
+              content: `You are a medical assistant AI. Analyze the patient's symptoms and respond ONLY with a valid JSON object in this exact format, no extra text:
+{
+  "possibleConditions": ["condition1", "condition2", "condition3"],
+  "severity": "low" or "medium" or "high",
+  "recommendedDoctor": "type of specialist",
+  "advice": "brief practical advice in 2-3 sentences",
+  "warning": "only include this field if symptoms are serious and need immediate attention, otherwise omit this field"
+}`
+            },
+            {
+              role: "user",
+              content: `Symptoms: """\n${symptoms}\n"""`
+            }
+          ],
           temperature: 0.3,
         }),
       }
@@ -44,7 +49,7 @@ Analyze these symptoms and respond ONLY with a valid JSON object in this exact f
     const text = data.choices?.[0]?.message?.content;
     if (!text) return sendError(res, 502, "No response from AI.");
 
-    const clean = text.replace(/```json|```/g, "").trim();
+    const clean = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/```json|```/g, "").trim();
     const parsed = JSON.parse(clean);
 
     return sendSuccess(res, 200, "Symptoms analyzed successfully.", parsed);
@@ -109,9 +114,7 @@ ${jsonFormat}`,
       ];
     }
 
-    const model = type === "image"
-      ? "meta-llama/llama-4-scout-17b-16e-instruct"
-      : "llama-3.1-8b-instant";
+    const model = "qwen/qwen3.8-27b";
 
     const response = await fetch(
       "https://api.groq.com/openai/v1/chat/completions",

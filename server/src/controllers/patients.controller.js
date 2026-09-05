@@ -1,7 +1,5 @@
-const { PrismaClient } = require("@prisma/client");
+const prisma = require("../lib/prisma");
 const { sendSuccess, sendError } = require("../utils/response");
-
-const prisma = new PrismaClient();
 
 // ── GET OWN PROFILE ───────────────────────────────
 const getMyProfile = async (req, res) => {
@@ -125,6 +123,14 @@ const getAllPatients = async (req, res) => {
 const getPatientHistory = async (req, res) => {
   try {
     const patientId = req.params.id;
+
+    // IDOR check: If patient, they can only view their own history
+    if (req.user.user_metadata?.role === "PATIENT") {
+      const requester = await prisma.patient.findUnique({ where: { userId: req.user.id } });
+      if (!requester || requester.id !== patientId) {
+        return sendError(res, 403, "Forbidden. You can only view your own history.");
+      }
+    }
 
     const [patient, appointments, prescriptions, medicalHistory, vitalSigns] =
       await Promise.all([

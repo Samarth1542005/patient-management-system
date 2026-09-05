@@ -1,10 +1,5 @@
-const { createClient } = require("@supabase/supabase-js");
+const supabase = require("../lib/supabase");
 const { sendError } = require("../utils/response");
-
-const supabase = createClient(
-  process.env.SUPABASE_URL,
-  process.env.SUPABASE_ANON_KEY
-);
 
 const verifyToken = async (req, res, next) => {
   const authHeader = req.headers["authorization"];

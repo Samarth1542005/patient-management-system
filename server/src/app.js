@@ -1,9 +1,11 @@
+const dotenv = require("dotenv");
+dotenv.config();
+
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
-const dotenv = require("dotenv");
 const authRoutes = require("./routes/auth.routes");
 const patientRoutes = require("./routes/patients.routes");
 const appointmentRoutes = require("./routes/appointments.routes");
@@ -11,8 +13,6 @@ const prescriptionRoutes = require("./routes/prescriptions.routes");
 const doctorRoutes = require("./routes/doctors.routes");
 const aiRoutes = require("./routes/ai.routes");
 const slotSuggestionRoutes = require("./routes/slotSuggestion");
-
-dotenv.config();
 
 const app = express();
 
@@ -48,9 +48,10 @@ app.use("/api/appointments", slotSuggestionRoutes);
 // ── Global Error Handler ──────────────────────────
 app.use((err, req, res, next) => {
   console.error(err.stack);
+  const message = process.env.NODE_ENV === "production" ? "Internal Server Error" : (err.message || "Internal Server Error");
   res.status(err.status || 500).json({
     success: false,
-    message: err.message || "Internal Server Error",
+    message,
   });
 });
 
