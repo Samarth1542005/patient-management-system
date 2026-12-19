@@ -40,10 +40,14 @@ export default function PatientDashboard() {
   </PageWrapper>;
 
   const pending = appointments.filter(a => a.status === "PENDING").length;
+  const needsTime = appointments.some(a => a.status === "RESCHEDULED");
   const firstName = user.patient?.name?.split(" ")[0];
   return <PageWrapper title={firstName ? "Welcome, "+firstName : "Dashboard"}
     subtitle="Your appointments and prescriptions at a glance"
     action={<Link className="btn btn-primary" to="/patient/appointments" state={{ book:true }}><Plus size={17}/> Book appointment</Link>}>
+    {needsTime && <p className="notice filter-note">Your doctor suggested a different appointment time.{" "}
+      <Link to="/patient/appointments?status=RESCHEDULED"><strong>Review times</strong></Link>
+    </p>}
     <Metrics items={[
       ["Appointments",appointments.length,CalendarDays,"/patient/appointments"],
       ["Pending",pending,Clock,"/patient/appointments?status=PENDING"],

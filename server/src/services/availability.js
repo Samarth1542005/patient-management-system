@@ -63,16 +63,26 @@ async function weeklyAvailability(db, doctorId, start, now = Date.now()) {
   return { today, timeZone: clinic.timeZone, durationMinutes: clinic.durationMinutes, days };
 }
 
-async function reserve(db, patientId, { doctorId, date, reason }) {
-  const start = new Date(date);
-  if (!bookable(start)) return { status: 400, message: "Choose a future time from the doctor’s calendar." };
+async function withDoctorLock(db, doctorId, work) {
   return db.$transaction(async tx => {
     // Serialize bookings for this doctor across API processes. The availability
     // read after the lock sees the previous transaction's committed reservation.
     const doctors = await tx.$queryRaw`SELECT id FROM "Doctor" WHERE id = ${doctorId} FOR UPDATE`;
     if (!doctors.length) return { status: 404, message: "Doctor not found." };
+    return work(tx);
+  }, { isolationLevel: "ReadCommitted" });
+}
+
+function slotOverlap(doctorId, start) {
+  return overlap(doctorId, +start, +start + duration);
+}
+
+async function reserve(db, patientId, { doctorId, date, reason }) {
+  const start = new Date(date);
+  if (!bookable(start)) return { status: 400, message: "Choose a future time from the doctor’s calendar." };
+  return withDoctorLock(db, doctorId, async tx => {
     const existing = await tx.appointment.findFirst({
-      where: overlap(doctorId, +start, +start + duration), select: { id: true },
+      where: slotOverlap(doctorId, start), select: { id: true },
     });
     if (existing || !bookable(start)) {
       return { status: 409, message: "This time is no longer available. Choose another slot." };
@@ -82,7 +92,7 @@ async function reserve(db, patientId, { doctorId, date, reason }) {
       include: { doctor: true, patient: true },
     });
     return { appointment };
-  }, { isolationLevel: "ReadCommitted" });
+  });
 }
 
-module.exports = { weeklyAvailability, reserve, bookable, blocking };
+module.exports = { weeklyAvailability, reserve, bookable, blocking, withDoctorLock, slotOverlap };

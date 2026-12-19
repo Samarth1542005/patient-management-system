@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import Landing from "./pages/Landing";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import useAuthStore from "./store/authStore";
 
 // Auth pages
@@ -34,11 +34,21 @@ const VerifyEmail = lazy(() => import("./pages/auth/VerifyEmail"));
 const ProtectedRoute = ({ children, role }) => {
   const { isAuthenticated, user } = useAuthStore();
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  const { pathname, search } = useLocation();
+  const reviewTimes = pathname === "/patient/appointments" && new URLSearchParams(search).get("status") === "RESCHEDULED";
+  if (!isAuthenticated) return <Navigate to="/login" state={{ reviewTimes }} replace />;
   if (role && user?.role !== role) return <Navigate to="/login" replace />;
 
   return children;
 };
+
+function LoginRoute() {
+  const { isAuthenticated, user } = useAuthStore();
+  const { state } = useLocation();
+  if (!isAuthenticated) return <Login />;
+  if (user.role === "DOCTOR") return <Navigate to="/doctor/dashboard" replace />;
+  return <Navigate to={state?.reviewTimes ? "/patient/appointments?status=RESCHEDULED" : "/patient/dashboard"} replace />;
+}
 
 export default function App() {
   const { isAuthenticated, user } = useAuthStore();
@@ -51,16 +61,7 @@ export default function App() {
           <Route path="/" element={<Landing />} />
 
           {/* Public routes */}
-          <Route
-            path="/login"
-            element={
-              isAuthenticated ? (
-                <Navigate to={user?.role === "DOCTOR" ? "/doctor/dashboard" : "/patient/dashboard"} replace />
-              ) : (
-                <Login />
-              )
-            }
-          />
+          <Route path="/login" element={<LoginRoute />} />
           <Route
             path="/signup"
             element={

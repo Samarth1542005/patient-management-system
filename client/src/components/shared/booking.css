@@ -59,3 +59,14 @@
   .time-slots { grid-template-columns: 1fr 1fr; }
   .booking-days { grid-template-columns: repeat(4, 1fr); }
 }
+
+.original-time { padding:12px 16px; background:var(--color-bg-subtle); border-radius:10px; }
+.suggest-times .calendar-note { margin-top:4px; }
+.modal-content:has(.suggest-times) { padding-bottom:0; }
+.suggest-times .booking-footer { position:sticky; bottom:0; padding-block:12px 18px; border-top:1px solid var(--color-border); background:var(--color-bg-elevated); }
+.suggest-times .booking-footer span { margin-right:auto; font-size:.86rem; color:var(--color-text-secondary); }
+.chosen-times { gap:6px; }
+.chosen-times .btn { font-size:.8rem; padding:6px 10px; min-height:36px; background:var(--color-primary-light); color:var(--color-primary-dark); border:none; }
+@media (max-width:490px) {
+  .suggest-times .booking-footer span { width:100%; }
+}

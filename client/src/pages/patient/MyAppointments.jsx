@@ -3,12 +3,13 @@ import { useLocation, Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { CalendarDays, Plus, Clock } from "lucide-react";
 import PageWrapper from "../../components/layout/PageWrapper";
-import { getMyAppointments, cancelAppointment } from "../../api/appointments";
+import { getMyAppointments, cancelAppointment, acceptSlot } from "../../api/appointments";
 import { getAllDoctors } from "../../api/doctors";
 import { formatAppointmentTime } from "../../lib/utils";
 
 function StatusBadge({ status }) {
   const styles = {
+    RESCHEDULED: { background: "var(--color-warning-bg)", color: "var(--color-warning)" },
     PENDING: { background: "var(--color-warning-bg)", color: "var(--color-warning)" },
     CONFIRMED: { background: "var(--color-primary-light)", color: "var(--color-primary)" },
     COMPLETED: { background: "var(--color-success-bg)", color: "var(--color-success)" },
@@ -17,9 +18,30 @@ function StatusBadge({ status }) {
   const s = styles[status] || { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)" };
   return (
     <span className="status-badge" style={{ background: s.background, color: s.color }}>
-      {status?.toLowerCase()}
+      {status === "RESCHEDULED" ? "Choose a time" : status?.toLowerCase()}
     </span>
   );
+}
+
+function ChooseTime({ visit, busy, onAccept }) {
+  const [choice, setChoice] = useState("");
+  const times = visit.slotSuggestion?.availableSlots || [];
+  return <form className="suggestions" onSubmit={event => {
+    event.preventDefault();
+    if (!busy && times.includes(choice)) onAccept(visit.id, choice);
+  }}>
+    <strong>{visit.doctor.name} requested a new time</strong>
+    {visit.slotSuggestion?.doctorMessage && <p>{visit.slotSuggestion.doctorMessage}</p>}
+    {times.length ? <>
+      <p>The original time was released. Select a time below to confirm this visit.</p>
+      {times.map(time => <label key={time}>
+        <input name="time" type="radio" value={time} checked={choice === time}
+          disabled={busy} onChange={() => setChoice(time)}/>
+        {formatAppointmentTime(time)}
+      </label>)}
+      <div><button disabled={busy || !times.includes(choice)} className="btn btn-primary">Confirm new time</button></div>
+    </> : <p>None of the suggested times are available. Ask the clinic for new times, or cancel this request and book another visit.</p>}
+  </form>;
 }
 
 export default function MyAppointments() {
@@ -28,9 +50,11 @@ export default function MyAppointments() {
   const [loading, setLoading] = useState(true);
   const { state, search } = useLocation();
   const [showModal, setShowModal] = useState(!!state?.book);
-  const pending = new URLSearchParams(search).get("status") === "PENDING";
-  const visible = pending ? appointments.filter(a => a.status === "PENDING") : appointments;
-  const [cancelling, setCancelling] = useState(null);
+  const filter = new URLSearchParams(search).get("status");
+  const pending = filter === "PENDING";
+  const choosing = filter === "RESCHEDULED";
+  const visible = pending || choosing ? appointments.filter(a => a.status === filter) : appointments;
+  const [updating, setUpdating] = useState(null);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
 
@@ -53,16 +77,33 @@ export default function MyAppointments() {
 
   useEffect(() => { fetchData(); }, []);
 
+  const handleAccept = async (id, date) => {
+    if (updating) return;
+    setUpdating(id);
+    setConfirmation("");
+    setError("");
+    try {
+      await acceptSlot(id, date);
+      setConfirmation("Appointment confirmed for " + formatAppointmentTime(date) + ".");
+      await fetchData();
+    } catch (err) {
+      if (err.response?.status === 409) await fetchData();
+      setError(err.response?.data?.message || "Couldn’t confirm this time. Refresh and try again.");
+    } finally {
+      setUpdating(null);
+    }
+  };
+
   const handleCancel = async (id) => {
     setConfirmation("");
-    setCancelling(id);
+    setUpdating(id);
     try {
       await cancelAppointment(id);
-      fetchData();
+      await fetchData();
     } catch (err) {
       setError(err.response?.data?.message || "Couldn’t cancel this appointment. Try again.");
     } finally {
-      setCancelling(null);
+      setUpdating(null);
     }
   };
 
@@ -78,7 +119,7 @@ export default function MyAppointments() {
     >
       {confirmation && <p className="notice filter-note" role="status">{confirmation}</p>}
       {error && <p className="notice filter-note" role="alert">{error}</p>}
-      {pending && <div className="actions filter-note">Pending appointments <Link to="/patient/appointments">Show all</Link></div>}
+      {(pending || choosing) && <div className="actions filter-note">{pending ? "Pending appointments" : "Choose a new time"} <Link to="/patient/appointments">Show all</Link></div>}
       {loading ? (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "16rem" }}>
           <div style={{
@@ -90,7 +131,7 @@ export default function MyAppointments() {
       ) : visible.length === 0 ? (
         <div className="card empty-state">
           <div className="empty-state-icon"><CalendarDays size={24} /></div>
-          <h3>{pending ? "No pending appointments" : "No appointments yet"}</h3>
+          <h3>{pending ? "No pending appointments" : choosing ? "No times to choose" : "No appointments yet"}</h3>
           <p>Use the button above to book an appointment.</p>
         </div>
       ) : (
@@ -110,27 +151,28 @@ export default function MyAppointments() {
                   <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginTop: "3px" }}>{appt.reason}</p>
                   <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "5px" }}>
                     <Clock size={11} color="var(--color-text-muted)" />
-                    <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{formatAppointmentTime(appt.date)}</p>
+                    <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{appt.status === "RESCHEDULED" && "Original request · "}{formatAppointmentTime(appt.date)}</p>
                   </div>
                 </div>
               </div>
 
               <div className="card-actions" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <StatusBadge status={appt.status} />
-                {appt.status === "PENDING" && (
+                {["PENDING", "RESCHEDULED"].includes(appt.status) && (
                   <button
                     onClick={() => handleCancel(appt.id)}
-                    disabled={cancelling === appt.id}
+                    disabled={!!updating}
                     className="btn btn-danger"
                     style={{
                       padding: "6px 14px", fontSize: "0.8rem",
-                      opacity: cancelling === appt.id ? 0.5 : 1,
+                      opacity: updating === appt.id ? 0.5 : 1,
                     }}
                   >
-                    Cancel
+                    {appt.status === "RESCHEDULED" ? "Cancel request" : "Cancel"}
                   </button>
                 )}
               </div>
+              {appt.status === "RESCHEDULED" && <ChooseTime visit={appt} busy={!!updating} onAccept={handleAccept}/>}
             </div>
           ))}
         </div>

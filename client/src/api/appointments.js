@@ -8,3 +8,5 @@ export const getDoctorAppointments = (params) => axiosInstance.get("/appointment
 export const updateAppointmentStatus = (id, data) => axiosInstance.patch(`/appointments/${id}/status`, data);
 export const cancelAppointment = (id) => axiosInstance.patch(`/appointments/${id}/cancel`);
 export const suggestSlots = (id, data) => axiosInstance.post(`/appointments/${id}/suggest-slots`, data);
+export const acceptSlot = (id, date) => axiosInstance.patch(`/appointments/${id}/accept-slot`, { date });
+export const resendSuggestions = id => axiosInstance.post(`/appointments/${id}/resend-suggestions`);

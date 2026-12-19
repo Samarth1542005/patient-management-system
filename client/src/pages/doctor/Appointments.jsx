@@ -1,10 +1,19 @@
-import Modal from "../../components/shared/Modal";
+import SuggestTimes from "./SuggestTimes";
 import { useSearchParams } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
-import { CalendarDays, Clock, CheckCircle, XCircle, CalendarClock, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Clock, CheckCircle, XCircle, CalendarClock, Mail } from "lucide-react";
 import PageWrapper from "../../components/layout/PageWrapper";
-import { getDoctorAppointments, updateAppointmentStatus, suggestSlots } from "../../api/appointments";
+import { getDoctorAppointments, updateAppointmentStatus, resendSuggestions } from "../../api/appointments";
 import { formatAppointmentTime, getStatusColor } from "../../lib/utils";
+
+const emailOutcomes = {
+  accepted: "The email provider accepted the notification.",
+  auth_failed: "The mail provider rejected the sender. Ask your administrator to check the mail credentials.",
+  unconfigured: "Email is not configured. Ask your administrator to enable it.",
+  missing_recipient: "The patient has no email address on file.",
+  timeout: "The mail provider timed out. Delivery is unconfirmed.",
+  failed: "The email could not be sent. You can retry below.",
+};
 
 const filters = [
   { label: "All", value: "" },
@@ -12,7 +21,7 @@ const filters = [
   { label: "Confirmed", value: "CONFIRMED" },
   { label: "Completed", value: "COMPLETED" },
   { label: "Cancelled", value: "CANCELLED" },
-  { label: "Rescheduled", value: "RESCHEDULED" },
+  { label: "Awaiting choice", value: "RESCHEDULED" },
 ];
 
 export default function DoctorAppointments() {
@@ -22,21 +31,18 @@ export default function DoctorAppointments() {
   const statusFilter = filters.find(f => f.value === params.get("status"))?.value || "";
   const [updating, setUpdating] = useState(null);
 
-  // Modal state
-  const [modalOpen, setModalOpen] = useState(false);
   const [selectedAppt, setSelectedAppt] = useState(null);
-  const [slots, setSlots] = useState([""]);
-  const [doctorMessage, setDoctorMessage] = useState("");
-  const [suggesting, setSuggesting] = useState(false);
-  const [successMsg, setSuccessMsg] = useState("");
+  const [error, setError] = useState("");
+  const [delivery, setDelivery] = useState(null);
 
   const fetchAppointments = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
       const res = await getDoctorAppointments(statusFilter ? { status: statusFilter } : {});
       setAppointments(res.data.data);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setError("Couldn’t load appointments. Refresh to try again.");
     } finally {
       setLoading(false);
     }
@@ -46,58 +52,31 @@ export default function DoctorAppointments() {
 
   const handleStatusUpdate = async (id, status) => {
     setUpdating(id);
+    setDelivery(null);
     try {
       await updateAppointmentStatus(id, { status });
       fetchAppointments();
     } catch (err) {
-      console.error(err);
+      setError(err.response?.data?.message || "Couldn’t update this appointment.");
     } finally {
       setUpdating(null);
     }
   };
 
-  const openModal = (appt) => {
-    setSelectedAppt(appt);
-    setSlots([""]);
-    setDoctorMessage("");
-    setSuccessMsg("");
-    setModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setModalOpen(false);
-    setSelectedAppt(null);
-  };
-
-  const handleSlotChange = (i, value) => {
-    const updated = [...slots];
-    updated[i] = value;
-    setSlots(updated);
-  };
-
-  const addSlot = () => setSlots([...slots, ""]);
-
-  const removeSlot = (i) => setSlots(slots.filter((_, idx) => idx !== i));
-
-  const handleSuggestSlots = async () => {
-    const validSlots = slots.filter((s) => s.trim() !== "");
-    if (validSlots.length === 0) return;
-
-    setSuggesting(true);
+  async function resend(id) {
+    setUpdating(id);
+    setError("");
     try {
-      await suggestSlots(selectedAppt.id, {
-        suggestedSlots: validSlots,
-        doctorMessage: doctorMessage.trim() || undefined,
-      });
-      setSuccessMsg("Slots suggested and email sent to patient!");
-      fetchAppointments();
-      setTimeout(() => closeModal(), 2000);
+      const result = await resendSuggestions(id);
+      setDelivery({ id, status: result.data.data.emailStatus });
     } catch (err) {
-      console.error(err);
+      setDelivery(null);
+      if (err.response?.status === 409) await fetchAppointments();
+      setError(err.response?.data?.message || "Couldn’t request another email.");
     } finally {
-      setSuggesting(false);
+      setUpdating(null);
     }
-  };
+  }
 
   return (
     <PageWrapper title="Appointments" subtitle="Manage and update patient appointments">
@@ -111,7 +90,13 @@ export default function DoctorAppointments() {
           aria-pressed={statusFilter === f.value} onClick={() => setParams(f.value ? {status:f.value} : {})}>{f.label}</button>)}
       </div>
 
-      {/* Appointments */}
+      {error && <p className="notice filter-note" role="alert">{error}</p>}
+      {delivery && <div className="notice actions filter-note" role={delivery.status === "accepted" ? "status" : "alert"}>
+        <span>Suggestions saved in the patient portal. {emailOutcomes[delivery.status] || "Email delivery is unconfirmed."}</span>
+        {delivery.status !== "accepted" && <button className="btn btn-outline" disabled={!!updating}
+          onClick={() => resend(delivery.id)}>{updating === delivery.id ? "Retrying…" : "Retry email"}</button>}
+        <button className="icon-button" aria-label="Dismiss notification" onClick={() => setDelivery(null)}>×</button>
+      </div>}
       {loading ? (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "16rem" }}>
           <div style={{
@@ -144,14 +129,14 @@ export default function DoctorAppointments() {
                     <p style={{ fontSize: "0.84rem", color: "var(--color-text-secondary)", marginTop: "3px" }}>{appt.reason}</p>
                     <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "6px" }}>
                       <Clock size={12} color="var(--color-text-muted)" />
-                      <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{formatAppointmentTime(appt.date)}</p>
+                      <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{appt.status === "RESCHEDULED" && "Original request · "}{formatAppointmentTime(appt.date)}</p>
                     </div>
                   </div>
                 </div>
 
                 <div className="card-actions" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                   <span className={`status-badge ${getStatusColor(appt.status)}`}>
-                    {appt.status?.toLowerCase()}
+                    {appt.status === "RESCHEDULED" ? "Awaiting choice" : appt.status?.toLowerCase()}
                   </span>
 
                   {appt.status === "PENDING" && (
@@ -164,7 +149,7 @@ export default function DoctorAppointments() {
                         <CheckCircle size={13} /> Confirm
                       </button>
                       <button
-                        onClick={() => openModal(appt)}
+                        disabled={updating === appt.id} onClick={() => setSelectedAppt(appt)}
                         className="btn btn-outline"
                       >
                         <CalendarClock size={13} /> Suggest slots
@@ -179,6 +164,17 @@ export default function DoctorAppointments() {
                     </div>
                   )}
 
+                  {appt.status === "RESCHEDULED" && (
+                    <div className="visit-actions">
+                    <button className="btn btn-outline" onClick={() => setSelectedAppt(appt)}>
+                      <CalendarClock size={13}/> Edit suggestions
+                    </button>
+                    {!!appt.slotSuggestion?.availableSlots?.length && <button className="btn btn-outline"
+                      disabled={!!updating} onClick={() => resend(appt.id)}>
+                      <Mail size={14}/>{updating === appt.id ? "Sending…" : "Resend email"}
+                    </button>}
+                    </div>
+                  )}
                   {appt.status === "CONFIRMED" && (
                     <button
                       onClick={() => handleStatusUpdate(appt.id, "COMPLETED")}
@@ -191,6 +187,11 @@ export default function DoctorAppointments() {
                 </div>
               </div>
 
+              {appt.status === "RESCHEDULED" && <div className="suggestions">
+                <strong>{appt.slotSuggestion?.availableSlots?.length ? "Available suggestions" : "No available times left. Suggest new times."}</strong>
+                {appt.slotSuggestion?.availableSlots?.map(time => <span key={time}>{formatAppointmentTime(time)}</span>)}
+                {appt.slotSuggestion?.doctorMessage && <p>{appt.slotSuggestion.doctorMessage}</p>}
+              </div>}
               {appt.notes && (
                 <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid var(--color-border-light)" }}>
                   <p style={{ fontSize: "0.84rem", color: "var(--color-text-secondary)", background: "var(--color-bg-subtle)", borderRadius: "10px", padding: "10px 14px" }}>{appt.notes}</p>
@@ -201,94 +202,12 @@ export default function DoctorAppointments() {
         </div>
       )}
 
-      {/* Suggest slots Modal */}
-      {modalOpen && (
-        <Modal label="Suggest new times" width={480} onDismiss={closeModal}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
-              <div>
-                <h3 style={{ margin: 0, color: "var(--color-text)", fontSize: "1.1rem", fontWeight: "700" }}>Suggest New Slots</h3>
-                <p style={{ margin: "4px 0 0", fontSize: "0.84rem", color: "var(--color-text-secondary)" }}>
-                  For {selectedAppt?.patient?.name}
-                </p>
-              </div>
-              <button onClick={closeModal} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.4rem", color: "var(--color-text-muted)" }} aria-label="Close dialog">×</button>
-            </div>
-
-            {/* Slot Inputs */}
-            <div style={{ marginBottom: "1rem" }}>
-              <label style={{ fontSize: "0.84rem", fontWeight: "600", color: "var(--color-text)", display: "block", marginBottom: "8px" }}>
-                Available Slots
-              </label>
-              {slots.map((slot, i) => (
-                <div key={i} style={{ display: "flex", gap: "8px", marginBottom: "8px" }}>
-                  <input
-                    type="text"
-                    value={slot}
-                    onChange={(e) => handleSlotChange(i, e.target.value)}
-                    placeholder="e.g. 2026-04-10 10:00 AM" className="form-input" aria-label={"Available slot "+(i+1)}
-                  />
-                  {slots.length > 1 && (
-                    <button
-                      onClick={() => removeSlot(i)} aria-label="Remove slot"
-                      style={{ background: "var(--color-error-bg)", border: "none", borderRadius: "10px", padding: "0 12px", cursor: "pointer", color: "var(--color-error)" }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button
-                onClick={addSlot}
-                style={{
-                  display: "flex", alignItems: "center", gap: "6px",
-                  background: "none", border: "1.5px dashed var(--input-border)",
-                  borderRadius: "10px", padding: "8px 14px",
-                  fontSize: "0.84rem", color: "var(--color-text-secondary)", cursor: "pointer",
-                  fontFamily: "inherit", width: "100%", justifyContent: "center",
-                  marginTop: "4px",
-                }}
-              >
-                <Plus size={14} /> Add another slot
-              </button>
-            </div>
-
-            {/* Doctor Message */}
-            <div style={{ marginBottom: "1.5rem" }}>
-              <label style={{ fontSize: "0.84rem", fontWeight: "600", color: "var(--color-text)", display: "block", marginBottom: "8px" }}>
-                Message to Patient <span style={{ color: "var(--color-text-muted)", fontWeight: "400" }}>(optional)</span>
-              </label>
-              <textarea
-                value={doctorMessage}
-                onChange={(e) => setDoctorMessage(e.target.value)}
-                placeholder="e.g. Please choose a slot that works for you."
-                rows={3} className="form-input" aria-label="Message to patient"
-              />
-            </div>
-
-            {successMsg && (
-              <div style={{ background: "var(--color-success-bg)", border: "1px solid var(--color-border)", borderRadius: "10px", padding: "10px 14px", marginBottom: "1rem" }}>
-                <p style={{ margin: 0, color: "var(--color-success)", fontSize: "0.84rem", fontWeight: "600" }}>{successMsg}</p>
-              </div>
-            )}
-
-            <div style={{ display: "flex", gap: "10px" }}>
-              <button
-                onClick={closeModal}
-                className="btn btn-outline"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSuggestSlots}
-                disabled={suggesting || slots.every((s) => s.trim() === "")}
-                className="btn btn-primary"
-              >
-                {suggesting ? "Sending..." : "Send Slot Suggestions"}
-              </button>
-            </div>
-        </Modal>
-      )}
-
+      {selectedAppt && <SuggestTimes visit={selectedAppt} onDismiss={() => setSelectedAppt(null)}
+        onSaved={status => {
+          setSelectedAppt(null);
+          setDelivery({ id: selectedAppt.id, status });
+          fetchAppointments();
+        }}/>}
     </PageWrapper>
   );
 }

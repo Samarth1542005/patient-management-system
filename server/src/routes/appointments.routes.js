@@ -15,7 +15,7 @@ const { createAppointmentSchema, updateAppointmentSchema } = require("../validat
 
 // ── Patient routes ────────────────────────────────
 router.post("/", verifyToken, checkRole("PATIENT"), validate(createAppointmentSchema), bookAppointment);
-router.get("/availability", verifyToken, checkRole("PATIENT"), getAvailability);
+router.get("/availability", verifyToken, checkRole("PATIENT", "DOCTOR"), getAvailability);
 router.get("/my", verifyToken, checkRole("PATIENT"), getMyAppointments);
 router.patch("/:id/cancel", verifyToken, checkRole("PATIENT"), cancelAppointment);
 

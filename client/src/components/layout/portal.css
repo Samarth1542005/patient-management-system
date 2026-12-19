@@ -118,3 +118,10 @@
   .patients-table td:first-child { min-width:170px; }
   .patients-table td:first-child,.patients-table th:first-child { position:sticky; left:0; background:var(--color-bg-elevated); border-right:1px solid var(--color-border); }
 }
+
+.suggestions { display:grid; gap:10px; width:100%; font-size:.9rem; color:var(--color-text-secondary); border-top:1px solid var(--color-border); margin-top:14px; padding-top:14px; overflow-wrap:anywhere; }
+.suggestions strong { color:var(--color-text); }
+.suggestions p { white-space:pre-wrap; }
+.suggestions label { display:flex; align-items:center; gap:10px; cursor:pointer; padding:10px 12px; border:1px solid var(--color-border); border-radius:10px; }
+.suggestions label:has(:checked) { border-color:var(--color-primary); background:var(--color-primary-light); color:var(--color-primary-dark); }
+.suggestions input { accent-color:var(--color-primary); }

@@ -201,6 +201,17 @@ npm run dev
 
 ---
 
+### Rescheduling and notification setup
+
+In **Doctor → Appointments**, choose **Suggest slots** for a pending request. Select up to six free times and optionally add a note. Sending releases the requested time. The patient can open **Appointments** to confirm one of the remaining times. Confirmation updates the existing visit. Doctors can edit suggestions under **Awaiting choice**, including older free-text suggestions.
+
+Set `CLIENT_URL` to the public frontend origin. Configure one provider on the API server only.
+
+- For Render Free, set `SENDGRID_API_KEY` with Mail Send permission and `SENDGRID_FROM_EMAIL` to a [verified sender](https://www.twilio.com/docs/sendgrid/ui/sending-email/sender-verification). The API uses HTTPS because [Render Free blocks SMTP](https://render.com/docs/outbound-connections).
+- Where SMTP is available, leave `SENDGRID_API_KEY` unset and set `GMAIL_USER` and `GMAIL_APP_PASSWORD` to the sender address and its Gmail app password.
+
+Email contains a portal link. The doctor's note stays in the signed-in portal. If sending fails, the doctor can use **Resend email** without changing the appointment or sending another WhatsApp message. Provider acceptance does not guarantee inbox delivery.
+
 ### Password recovery
 
 In Supabase Authentication → URL Configuration, allow the exact recovery URLs for the development origins in use, including `http://localhost:5173/reset-password` and `http://localhost:5174/reset-password`. Keep the recovery email template pointed at the Supabase confirmation URL. See [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) and [PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
@@ -297,6 +308,9 @@ The isolated browser test used a simulated patient login with the real React scr
 | POST | `/api/appointments` | Submit `doctorId`, the selected slot’s ISO timestamp as `date`, and `reason`. A concurrent booking returns HTTP 409. |
 | GET | `/api/appointments/my` | Get patient's appointments |
 | GET | `/api/appointments` | Get doctor's appointments |
+| POST | `/api/appointments/:id/suggest-slots` | Doctor offers ISO timestamps in `suggestedSlots` with an optional `doctorMessage`. |
+| POST | `/api/appointments/:id/resend-suggestions` | Doctor retries the email for available suggestions. |
+| PATCH | `/api/appointments/:id/accept-slot` | Patient confirms an offered `date`. A conflict returns HTTP 409. |
 | PATCH | `/api/appointments/:id/status` | Update appointment status |
 | PATCH | `/api/appointments/:id/cancel` | Cancel an appointment |
 

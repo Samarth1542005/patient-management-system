@@ -12,8 +12,14 @@ const availabilityQuery = z.object({
 });
 
 const updateAppointmentSchema = z.object({
-  status: z.enum(["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "RESCHEDULED"]),
+  status: z.enum(["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"]),
   notes: z.string().optional(),
 });
 
-module.exports = { availabilityQuery, createAppointmentSchema, updateAppointmentSchema };
+const acceptSlotSchema = z.object({ date: z.iso.datetime({ offset: true }) });
+const suggestSlotsSchema = z.object({
+  suggestedSlots: z.array(z.iso.datetime({ offset: true })).min(1).max(6),
+  doctorMessage: z.string().trim().max(500).optional(),
+});
+
+module.exports = { acceptSlotSchema, suggestSlotsSchema, availabilityQuery, createAppointmentSchema, updateAppointmentSchema };

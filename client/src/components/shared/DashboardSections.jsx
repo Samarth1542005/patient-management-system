@@ -35,7 +35,7 @@ export function Recent({ records, doctor = false, prescriptions = false }) {
           {prescriptions && <small>{date} · {item.medicines?.length ?? 0} {item.medicines?.length === 1 ? "medicine" : "medicines"}</small>}
         </div>
         {doctor && <time>{date}</time>}
-        {!prescriptions && <span className={"status-badge "+getStatusColor(item.status)}>{item.status?.toLowerCase()}</span>}
+        {!prescriptions && <span className={"status-badge "+getStatusColor(item.status)}>{item.status === "RESCHEDULED" ? (doctor ? "Awaiting choice" : "Choose a time") : item.status?.toLowerCase()}</span>}
       </div>;
     })}
   </section>;

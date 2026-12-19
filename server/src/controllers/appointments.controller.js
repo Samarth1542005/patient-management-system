@@ -4,14 +4,19 @@ const { sendSuccess, sendError } = require("../utils/response");
 const { availabilityQuery } = require("../validators/appointment.validator");
 const { weeklyAvailability, reserve, blocking } = require("../services/availability");
 
+const { markAvailableSuggestions } = require("../services/rescheduling");
+
 const getAvailability = async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const query = availabilityQuery.safeParse(req.query);
   if (!query.success) return sendError(res, 400, "Select a valid doctor and calendar date.");
   const { doctorId, start } = query.data;
   try {
-    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { id: true } });
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { id: true, userId: true } });
     if (!doctor) return sendError(res, 404, "Doctor not found.");
+    if (req.user.user_metadata.role === "DOCTOR" && doctor.userId !== req.user.id) {
+      return sendError(res, 403, "Choose your own calendar.");
+    }
     const week = await weeklyAvailability(prisma, doctorId, start);
     return sendSuccess(res, 200, "Appointment availability", week);
   } catch {
@@ -45,8 +50,9 @@ const getMyAppointments = async (req, res) => {
     const appointments = await prisma.appointment.findMany({
       where: { patientId: patient.id },
       orderBy: { date: "desc" },
-      include: { doctor: true },
+      include: { doctor: true, slotSuggestion: true },
     });
+    await markAvailableSuggestions(prisma, appointments);
 
     return sendSuccess(res, 200, "Appointments fetched successfully.", appointments);
   } catch (err) {
@@ -72,8 +78,9 @@ const getDoctorAppointments = async (req, res) => {
         ...(status && { status }),
       },
       orderBy: { date: "desc" },
-      include: { patient: true },
+      include: { patient: true, slotSuggestion: true },
     });
+    await markAvailableSuggestions(prisma, appointments);
 
     return sendSuccess(res, 200, "Appointments fetched successfully.", appointments);
   } catch (err) {
@@ -106,7 +113,7 @@ const updateAppointmentStatus = async (req, res) => {
       return sendError(res, 409, "This appointment was released. Request a new slot.");
     }
     const updated = await prisma.appointment.update({
-      where: { id: req.params.id, status: appointment.status },
+      where: { id: req.params.id, status: appointment.status, updatedAt: appointment.updatedAt },
       data: { status, notes },
       include: { patient: true, doctor: true },
     });
@@ -137,13 +144,17 @@ const cancelAppointment = async (req, res) => {
     if (appointment.patientId !== patient.id)
       return sendError(res, 403, "You can only cancel your own appointments.");
 
+    if (!["PENDING", "CONFIRMED", "RESCHEDULED"].includes(appointment.status)) {
+      return sendError(res, 409, "This appointment can no longer be cancelled.");
+    }
     const updated = await prisma.appointment.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id, status: appointment.status, updatedAt: appointment.updatedAt },
       data: { status: "CANCELLED" },
     });
 
     return sendSuccess(res, 200, "Appointment cancelled successfully.", updated);
   } catch (err) {
+    if (err.code === "P2025") return sendError(res, 409, "Appointment changed. Refresh and try again.");
     console.error(err);
     return sendError(res, 500, "Something went wrong.");
   }

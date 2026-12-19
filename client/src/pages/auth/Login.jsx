@@ -29,8 +29,6 @@ export default function Login() {
         return;
       }
       setAuth(token, user);
-      if (user.role === "DOCTOR") navigate("/doctor/dashboard");
-      else navigate("/patient/dashboard");
     } catch (err) {
       const message = err.response?.data?.message;
       if (err.response?.data?.code === "email_not_confirmed") {
