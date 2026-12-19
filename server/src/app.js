@@ -3,6 +3,7 @@ dotenv.config();
 
 const express = require("express");
 const cors = require("cors");
+const localOrigins = require("./lib/localOrigins");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
@@ -20,12 +21,13 @@ const app = express();
 app.use(helmet());
 app.use(cors({
   origin: [
-    "http://localhost:5173",
+    ...localOrigins,
     "https://patient-management-system-six-teal.vercel.app",
     process.env.CLIENT_URL,
   ].filter(Boolean),
   credentials: true,
 }));
+app.use("/api/ai", aiRoutes);
 app.use(morgan("dev"));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
@@ -42,7 +44,6 @@ app.use("/api/doctors", doctorRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/prescriptions", prescriptionRoutes);
-app.use("/api/ai", aiRoutes);
 app.use("/api/appointments", slotSuggestionRoutes);
 
 // ── Global Error Handler ──────────────────────────

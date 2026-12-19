@@ -1,21 +1,23 @@
+import BookAppointment from "./BookAppointment";
+import { useLocation, Link } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { CalendarDays, Plus, Clock, X } from "lucide-react";
+import { CalendarDays, Plus, Clock } from "lucide-react";
 import PageWrapper from "../../components/layout/PageWrapper";
-import { getMyAppointments, bookAppointment, cancelAppointment } from "../../api/appointments";
+import { getMyAppointments, cancelAppointment } from "../../api/appointments";
 import { getAllDoctors } from "../../api/doctors";
-import { formatDateTime } from "../../lib/utils";
+import { formatAppointmentTime } from "../../lib/utils";
 
 function StatusBadge({ status }) {
   const styles = {
-    PENDING: { background: "#fffbeb", color: "#d97706" },
-    CONFIRMED: { background: "#eff6ff", color: "#2563eb" },
-    COMPLETED: { background: "#ecfdf5", color: "#059669" },
-    CANCELLED: { background: "#fef2f2", color: "#dc2626" },
+    PENDING: { background: "var(--color-warning-bg)", color: "var(--color-warning)" },
+    CONFIRMED: { background: "var(--color-primary-light)", color: "var(--color-primary)" },
+    COMPLETED: { background: "var(--color-success-bg)", color: "var(--color-success)" },
+    CANCELLED: { background: "var(--color-error-bg)", color: "var(--color-error)" },
   };
-  const s = styles[status] || { background: "#f8fafc", color: "#64748b" };
+  const s = styles[status] || { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)" };
   return (
     <span className="status-badge" style={{ background: s.background, color: s.color }}>
-      {status}
+      {status?.toLowerCase()}
     </span>
   );
 }
@@ -24,14 +26,17 @@ export default function MyAppointments() {
   const [appointments, setAppointments] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
+  const { state, search } = useLocation();
+  const [showModal, setShowModal] = useState(!!state?.book);
+  const pending = new URLSearchParams(search).get("status") === "PENDING";
+  const visible = pending ? appointments.filter(a => a.status === "PENDING") : appointments;
   const [cancelling, setCancelling] = useState(null);
-  const [form, setForm] = useState({ doctorId: "", date: "", reason: "" });
   const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
 
   const fetchData = async () => {
     setLoading(true);
+    setError("");
     try {
       const [apptRes, doctorRes] = await Promise.all([
         getMyAppointments(),
@@ -39,8 +44,8 @@ export default function MyAppointments() {
       ]);
       setAppointments(apptRes.data.data);
       setDoctors(doctorRes.data.data);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      setError("Couldn’t load appointments. Refresh to try again.");
     } finally {
       setLoading(false);
     }
@@ -48,29 +53,14 @@ export default function MyAppointments() {
 
   useEffect(() => { fetchData(); }, []);
 
-  const handleBook = async (e) => {
-    e.preventDefault();
-    setError("");
-    setSubmitting(true);
-    try {
-      await bookAppointment(form);
-      setShowModal(false);
-      setForm({ doctorId: "", date: "", reason: "" });
-      fetchData();
-    } catch (err) {
-      setError(err.response?.data?.message || "Failed to book appointment.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleCancel = async (id) => {
+    setConfirmation("");
     setCancelling(id);
     try {
       await cancelAppointment(id);
       fetchData();
     } catch (err) {
-      console.error(err);
+      setError(err.response?.data?.message || "Couldn’t cancel this appointment. Try again.");
     } finally {
       setCancelling(null);
     }
@@ -78,52 +68,54 @@ export default function MyAppointments() {
 
   return (
     <PageWrapper
-      title="My Appointments"
+      title="Appointments"
       subtitle="View and manage your appointments"
       action={
         <button onClick={() => setShowModal(true)} className="btn btn-primary">
-          <Plus size={16} /> Book Appointment
+          <Plus size={16} /> Book appointment
         </button>
       }
     >
+      {confirmation && <p className="notice filter-note" role="status">{confirmation}</p>}
+      {error && <p className="notice filter-note" role="alert">{error}</p>}
+      {pending && <div className="actions filter-note">Pending appointments <Link to="/patient/appointments">Show all</Link></div>}
       {loading ? (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "16rem" }}>
           <div style={{
             width: "32px", height: "32px",
-            border: "3px solid #2563eb", borderTopColor: "transparent",
+            border: "3px solid var(--color-primary)", borderTopColor: "transparent",
             borderRadius: "50%", animation: "spin 0.8s linear infinite",
           }} />
         </div>
-      ) : appointments.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="card empty-state">
-          <div className="empty-state-icon"><CalendarDays size={24} color="#94a3b8" /></div>
-          <h3>No appointments yet</h3>
-          <p>Book your first appointment above</p>
+          <div className="empty-state-icon"><CalendarDays size={24} /></div>
+          <h3>{pending ? "No pending appointments" : "No appointments yet"}</h3>
+          <p>Use the button above to book an appointment.</p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {appointments.map((appt, i) => (
-            <div key={appt.id} className="card" style={{
+          {visible.map((appt) => (
+            <div key={appt.id} className="card card-row" style={{
               padding: "1.25rem 1.5rem",
               display: "flex", alignItems: "center", justifyContent: "space-between",
-              animation: `fadeIn 0.35s ease-out ${i * 40}ms both`,
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                <div className="avatar avatar-md" style={{ background: "#eff6ff", color: "#2563eb" }}>
+                <div className="avatar avatar-md" style={{ background: "var(--color-primary-light)", color: "var(--color-primary)" }}>
                   {appt.doctor?.name?.[0]}
                 </div>
                 <div>
-                  <p style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.95rem" }}>{appt.doctor?.name}</p>
-                  <p style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "2px" }}>{appt.doctor?.specialization}</p>
-                  <p style={{ fontSize: "0.8rem", color: "#94a3b8", marginTop: "3px" }}>{appt.reason}</p>
+                  <p style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.95rem" }}>{appt.doctor?.name}</p>
+                  <p style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)", marginTop: "2px" }}>{appt.doctor?.specialization}</p>
+                  <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", marginTop: "3px" }}>{appt.reason}</p>
                   <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "5px" }}>
-                    <Clock size={11} color="#94a3b8" />
-                    <p style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{formatDateTime(appt.date)}</p>
+                    <Clock size={11} color="var(--color-text-muted)" />
+                    <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{formatAppointmentTime(appt.date)}</p>
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div className="card-actions" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <StatusBadge status={appt.status} />
                 {appt.status === "PENDING" && (
                   <button
@@ -144,76 +136,13 @@ export default function MyAppointments() {
         </div>
       )}
 
-      {/* Book Modal */}
-      {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" style={{ maxWidth: "440px" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.5rem" }}>
-              <h3 style={{ fontWeight: "800", color: "#0f172a", fontSize: "1.1rem" }}>Book Appointment</h3>
-              <button onClick={() => setShowModal(false)} style={{
-                background: "#f1f5f9", border: "none", borderRadius: "8px",
-                width: "32px", height: "32px", display: "flex", alignItems: "center",
-                justifyContent: "center", cursor: "pointer", transition: "background 0.15s",
-              }}
-                onMouseEnter={(e) => e.currentTarget.style.background = "#e2e8f0"}
-                onMouseLeave={(e) => e.currentTarget.style.background = "#f1f5f9"}
-              >
-                <X size={16} color="#64748b" />
-              </button>
-            </div>
-
-            {error && (
-              <div style={{
-                background: "#fef2f2", border: "1px solid #fecaca",
-                color: "#dc2626", padding: "10px 14px",
-                borderRadius: "10px", marginBottom: "1rem", fontSize: "0.84rem",
-              }}>{error}</div>
-            )}
-
-            <form onSubmit={handleBook} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <div>
-                <label className="form-label">Select Doctor</label>
-                <select value={form.doctorId} onChange={(e) => setForm({ ...form, doctorId: e.target.value })} required className="form-input">
-                  <option value="">Choose a doctor</option>
-                  {doctors.map((d) => (
-                    <option key={d.id} value={d.id}>{d.name} — {d.specialization}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="form-label">Date & Time</label>
-                <input type="datetime-local" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required className="form-input" />
-              </div>
-
-              <div>
-                <label className="form-label">Reason</label>
-                <textarea
-                  value={form.reason}
-                  onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                  placeholder="Reason for appointment..."
-                  rows={3} required
-                  className="form-input"
-                  style={{ resize: "none" }}
-                />
-              </div>
-
-              <div style={{ display: "flex", gap: "10px", marginTop: "0.5rem" }}>
-                <button type="button" onClick={() => setShowModal(false)} className="btn btn-outline" style={{ flex: 1 }}>
-                  Cancel
-                </button>
-                <button type="submit" disabled={submitting} className="btn btn-primary" style={{
-                  flex: 1,
-                  opacity: submitting ? 0.6 : 1,
-                  cursor: submitting ? "not-allowed" : "pointer",
-                }}>
-                  {submitting ? "Booking..." : "Book"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {showModal && <BookAppointment doctors={doctors} loading={loading}
+        onDismiss={() => setShowModal(false)}
+        onBooked={({ doctor, date }) => {
+          setShowModal(false);
+          setConfirmation("Requested a visit with " + doctor + " on " + date + ". Awaiting confirmation.");
+          fetchData();
+        }} />}
     </PageWrapper>
   );
 }

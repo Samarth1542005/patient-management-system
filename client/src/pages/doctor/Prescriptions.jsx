@@ -1,16 +1,18 @@
+import Modal from "../../components/shared/Modal";
+import MedicineList from "../../components/shared/MedicineList";
 import { useState, useEffect } from "react";
 import { FileText, Plus, X, Download } from "lucide-react";
 import PageWrapper from "../../components/layout/PageWrapper";
 import { getDoctorAppointments } from "../../api/appointments";
 import { createPrescription, getPatientPrescriptions } from "../../api/prescriptions";
 import { getAllPatients } from "../../api/patients";
-import { formatDateTime } from "../../lib/utils";
-import jsPDF from "jspdf";
+import { formatAppointmentTime, formatDateTime } from "../../lib/utils";
 import useAuthStore from "../../store/authStore";
 
 const emptyMedicine = { name: "", dosage: "", frequency: "", duration: "", instructions: "" };
 
-const downloadPrescriptionPDF = (presc, doctorName) => {
+const downloadPrescriptionPDF = async (presc, doctorName) => {
+  const { default: jsPDF } = await import("jspdf");
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   let y = 20;
@@ -229,9 +231,9 @@ export default function DoctorPrescriptions() {
   return (
     <PageWrapper title="Prescriptions" subtitle="Write and manage prescriptions">
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.5rem" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap:"12px", marginBottom: "1.5rem" }}>
         <select
-          value={selectedPatient}
+          aria-label="Select a patient" value={selectedPatient}
           onChange={(e) => setSelectedPatient(e.target.value)}
           className="form-input"
           style={{ maxWidth: "280px" }}
@@ -243,7 +245,7 @@ export default function DoctorPrescriptions() {
         </select>
 
         <button onClick={() => setShowModal(true)} className="btn btn-primary">
-          <Plus size={16} /> New Prescription
+          <Plus size={16} /> New prescription
         </button>
       </div>
 
@@ -251,7 +253,7 @@ export default function DoctorPrescriptions() {
       <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
         {!selectedPatient ? (
           <div className="card empty-state">
-            <div className="empty-state-icon"><FileText size={22} color="#94a3b8" /></div>
+            <div className="empty-state-icon"><FileText size={22} /></div>
             <h3>Select a patient</h3>
             <p>Choose a patient above to view their prescriptions</p>
           </div>
@@ -259,21 +261,20 @@ export default function DoctorPrescriptions() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "16rem" }}>
             <div style={{
               width: "32px", height: "32px",
-              border: "3px solid #2563eb", borderTopColor: "transparent",
+              border: "3px solid var(--color-primary)", borderTopColor: "transparent",
               borderRadius: "50%", animation: "spin 0.8s linear infinite",
             }} />
           </div>
         ) : prescriptions.length === 0 ? (
           <div className="card empty-state">
-            <div className="empty-state-icon"><FileText size={22} color="#94a3b8" /></div>
+            <div className="empty-state-icon"><FileText size={22} /></div>
             <h3>No prescriptions</h3>
             <p>No prescriptions found for this patient</p>
           </div>
         ) : (
-          prescriptions.map((presc, i) => (
+          prescriptions.map((presc) => (
             <div key={presc.id} className="card" style={{
               padding: "1.5rem",
-              animation: `fadeIn 0.35s ease-out ${i * 50}ms both`,
             }}>
               <div style={{
                 display: "flex", alignItems: "flex-start",
@@ -281,31 +282,11 @@ export default function DoctorPrescriptions() {
                 marginBottom: presc.notes ? "0.75rem" : "1rem",
               }}>
                 <div>
-                  <h3 style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.95rem" }}>{presc.diagnosis}</h3>
-                  <p style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "3px" }}>{formatDateTime(presc.createdAt)}</p>
+                  <h3 style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.95rem" }}>{presc.diagnosis}</h3>
+                  <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", marginTop: "3px" }}>{formatDateTime(presc.createdAt)}</p>
                 </div>
                 <button
-                  onClick={() => downloadPrescriptionPDF(presc, user?.doctor?.name)}
-                  style={{
-                    display: "flex", alignItems: "center", gap: "6px",
-                    padding: "7px 12px",
-                    backgroundColor: "#eff6ff",
-                    color: "#2563eb",
-                    border: "1px solid #bfdbfe",
-                    borderRadius: "8px",
-                    fontSize: "0.75rem", fontWeight: "600",
-                    cursor: "pointer", fontFamily: "inherit",
-                    transition: "all 0.15s ease",
-                    flexShrink: 0,
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = "#2563eb";
-                    e.currentTarget.style.color = "#fff";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = "#eff6ff";
-                    e.currentTarget.style.color = "#2563eb";
-                  }}
+                  onClick={() => downloadPrescriptionPDF(presc, user?.doctor?.name)} className="btn btn-outline" aria-label="Download prescription PDF"
                 >
                   <Download size={13} />
                   PDF
@@ -314,25 +295,12 @@ export default function DoctorPrescriptions() {
 
               {presc.notes && (
                 <p style={{
-                  fontSize: "0.84rem", color: "#64748b", fontStyle: "italic",
-                  marginBottom: "1rem", paddingBottom: "1rem", borderBottom: "1px solid #f1f5f9",
+                  fontSize: "0.84rem", color: "var(--color-text-secondary)", fontStyle: "italic",
+                  marginBottom: "1rem", paddingBottom: "1rem", borderBottom: "1px solid var(--color-border-light)",
                 }}>{presc.notes}</p>
               )}
 
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                {presc.medicines?.map((med) => (
-                  <div key={med.id} style={{
-                    display: "flex", alignItems: "center", gap: "16px",
-                    background: "#f8fafc", borderRadius: "10px", padding: "10px 14px",
-                  }}>
-                    <span style={{ fontSize: "0.84rem", fontWeight: "600", color: "#0f172a", minWidth: "130px" }}>{med.name}</span>
-                    <span style={{ fontSize: "0.75rem", color: "#2563eb", background: "#eff6ff", padding: "2px 8px", borderRadius: "6px", fontWeight: "600" }}>{med.dosage}</span>
-                    <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{med.frequency}</span>
-                    <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{med.duration}</span>
-                    {med.instructions && <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontStyle: "italic" }}>{med.instructions}</span>}
-                  </div>
-                ))}
-              </div>
+              <MedicineList medicines={presc.medicines} />
             </div>
           ))
         )}
@@ -340,30 +308,29 @@ export default function DoctorPrescriptions() {
 
       {/* Modal */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal-content" style={{ maxWidth: "640px", maxHeight: "90vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontWeight: "800", color: "#0f172a", fontSize: "1.1rem", marginBottom: "1.5rem" }}>New Prescription</h3>
+        <Modal label="New prescription" width={640} onDismiss={() => setShowModal(false)}>
+            <h3 style={{ fontWeight: "800", color: "var(--color-text)", fontSize: "1.1rem", marginBottom: "1.5rem" }}>New prescription</h3>
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               <div>
-                <label className="form-label">Appointment</label>
-                <select value={form.appointmentId} onChange={(e) => setForm({ ...form, appointmentId: e.target.value })} required className="form-input">
+                <label className="form-label" htmlFor="appointment">Appointment</label>
+                <select id="appointment" value={form.appointmentId} onChange={(e) => setForm({ ...form, appointmentId: e.target.value })} required className="form-input">
                   <option value="">Select confirmed appointment</option>
                   {confirmedAppointments.map((appt) => (
                     <option key={appt.id} value={appt.id}>
-                      {appt.patient?.name} — {formatDateTime(appt.date)}
+                      {appt.patient?.name} — {formatAppointmentTime(appt.date)}
                     </option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="form-label">Diagnosis</label>
-                <input type="text" value={form.diagnosis} onChange={(e) => setForm({ ...form, diagnosis: e.target.value })} placeholder="e.g. Type 2 Diabetes - Controlled" required className="form-input" />
+                <label className="form-label" htmlFor="diagnosis">Diagnosis</label>
+                <input id="diagnosis" type="text" value={form.diagnosis} onChange={(e) => setForm({ ...form, diagnosis: e.target.value })} placeholder="e.g. Type 2 Diabetes - Controlled" required className="form-input" />
               </div>
 
               <div>
-                <label className="form-label">Notes</label>
-                <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Additional notes..." rows={2} className="form-input" style={{ resize: "none" }} />
+                <label className="form-label" htmlFor="notes">Notes</label>
+                <textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Additional notes..." rows={2} className="form-input" style={{ resize: "none" }} />
               </div>
 
               <div>
@@ -371,7 +338,7 @@ export default function DoctorPrescriptions() {
                   <label className="form-label" style={{ marginBottom: 0 }}>Medicines</label>
                   <button type="button" onClick={addMedicine} style={{
                     display: "flex", alignItems: "center", gap: "4px",
-                    fontSize: "0.75rem", color: "#2563eb", fontWeight: "700",
+                    fontSize: "0.75rem", color: "var(--color-primary)", fontWeight: "700",
                     background: "none", border: "none", cursor: "pointer", fontFamily: "inherit",
                   }}>
                     <Plus size={13} /> Add Medicine
@@ -379,7 +346,7 @@ export default function DoctorPrescriptions() {
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   {form.medicines.map((med, index) => (
-                    <div key={index} style={{
+                    <div className="medicine-fields" key={index} style={{
                       display: "grid", gridTemplateColumns: "1fr 0.7fr 0.9fr 0.7fr auto",
                       gap: "8px", alignItems: "center",
                     }}>
@@ -387,14 +354,14 @@ export default function DoctorPrescriptions() {
                       <input placeholder="Dosage" value={med.dosage} onChange={(e) => handleMedicineChange(index, "dosage", e.target.value)} required className="form-input" style={{ fontSize: "0.8rem", padding: "8px 12px" }} />
                       <input placeholder="Frequency" value={med.frequency} onChange={(e) => handleMedicineChange(index, "frequency", e.target.value)} required className="form-input" style={{ fontSize: "0.8rem", padding: "8px 12px" }} />
                       <input placeholder="Duration" value={med.duration} onChange={(e) => handleMedicineChange(index, "duration", e.target.value)} required className="form-input" style={{ fontSize: "0.8rem", padding: "8px 12px" }} />
-                      <button type="button" onClick={() => removeMedicine(index)} style={{
+                      <button type="button" aria-label="Remove medicine" onClick={() => removeMedicine(index)} style={{
                         display: "flex", alignItems: "center", justifyContent: "center",
                         width: "32px", height: "32px", borderRadius: "8px",
                         background: "none", border: "none", cursor: "pointer",
-                        color: "#94a3b8", transition: "color 0.15s",
+                        color: "var(--color-text-muted)", transition: "color 0.15s",
                       }}
-                        onMouseEnter={(e) => e.currentTarget.style.color = "#dc2626"}
-                        onMouseLeave={(e) => e.currentTarget.style.color = "#94a3b8"}
+                        onMouseEnter={(e) => e.currentTarget.style.color = "var(--color-error)"}
+                        onMouseLeave={(e) => e.currentTarget.style.color = "var(--color-text-muted)"}
                       >
                         <X size={16} />
                       </button>
@@ -405,11 +372,10 @@ export default function DoctorPrescriptions() {
 
               <div style={{ display: "flex", gap: "10px", marginTop: "0.5rem" }}>
                 <button type="button" onClick={() => setShowModal(false)} className="btn btn-outline" style={{ flex: 1 }}>Cancel</button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Create Prescription</button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Create prescription</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </PageWrapper>
   );

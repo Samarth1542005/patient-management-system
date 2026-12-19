@@ -1,10 +1,10 @@
 # 🏥 MediCare — Patient Management System
 
-A production-ready full-stack healthcare management platform built with **React**, **Node.js**, **Express**, and **Prisma ORM**. MediCare enables doctors and patients to manage appointments, prescriptions, medical records, and vital signs through a clean, modern interface.
+A full-stack healthcare management platform built with **React**, **Node.js**, **Express**, and **Prisma ORM**. MediCare enables doctors and patients to manage appointments, prescriptions, medical records, and vital signs through a clean, modern interface.
 
 🌐 **Live Demo:** [patient-management-system-six-teal.vercel.app](https://patient-management-system-six-teal.vercel.app)
 
-![Node.js](https://img.shields.io/badge/Node.js-18+-339933?logo=node.js&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22+-339933?logo=node.js&logoColor=white)
 ![React](https://img.shields.io/badge/React-18+-61DAFB?logo=react&logoColor=black)
 ![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-4169E1?logo=postgresql&logoColor=white)
@@ -21,7 +21,7 @@ A production-ready full-stack healthcare management platform built with **React*
 - [Getting Started](#-getting-started)
 - [Environment Variables](#-environment-variables)
 - [API Endpoints](#-api-endpoints)
-- [Test Credentials](#-test-credentials)
+- [Test accounts](#-test-accounts)
 - [Author](#-author)
 
 ---
@@ -35,8 +35,8 @@ A production-ready full-stack healthcare management platform built with **React*
 - Verified doctor badge via NMC registration number
 
 ### 🤖 AI-Powered Features
-- **Symptom Checker** — Patients describe symptoms and get AI-powered analysis including possible conditions, severity level, recommended specialist, and general advice (powered by Groq LLaMA)
-- **Medical Report Analyzer** — Patients upload blood tests, X-rays, or any medical report (PDF/image) and get a plain-English explanation including key findings, abnormal values, and doctor recommendations (powered by Groq LLaMA Vision)
+- **Symptom Checker** — Prepare a summary of reported symptoms and questions for an appointment using local MedGemma.
+- **Medical Report Analyzer** — Compare verified values with printed lab ranges, review written conclusions and read plain-language explanations.
 - **PDF Prescription Download** — Patients and doctors can download any prescription as a professionally formatted PDF
 
 ### 👨‍⚕️ Doctor Portal
@@ -49,11 +49,11 @@ A production-ready full-stack healthcare management platform built with **React*
 
 ### 🧑‍💼 Patient Portal
 - **Dashboard** — Overview of upcoming appointments and recent prescriptions
-- **My Appointments** — Book new appointments, view status, and cancel pending ones
+- **My Appointments** — Choose a doctor and browse free or occupied times by week. Appointments run Monday to Saturday from 9 am to 6 pm IST in 30-minute slots. A request holds its time until cancelled or rescheduled. Doctor-specific leave and external calendars are not tracked.
 - **My Prescriptions** — View all prescriptions with medicine details + PDF download
 - **My History** — View medical conditions and vital sign trends
-- **Symptom Checker** — AI-powered symptom analysis with severity assessment
-- **Report Analyzer** — Upload medical reports and get AI-powered plain-English explanations
+- **Symptom Checker** — Summaries and visit preparation for local testing
+- **Report Analyzer** — Page selection and editable transcription for local testing
 
 ### 🎨 UI/UX
 - Modern dark/light theme with toggle support
@@ -89,8 +89,8 @@ A production-ready full-stack healthcare management platform built with **React*
 | Prisma ORM v5 | Database ORM |
 | PostgreSQL | Relational database (Supabase) |
 | Supabase Auth | Authentication & email verification |
-| Groq API (LLaMA) | AI symptom analysis & report analysis |
-| Groq Vision (LLaMA 4) | AI medical image/report analysis |
+| MedGemma 2 E4B | Local text and image processing with LiteRT-LM |
+| Sharp | Validate, resize and strip metadata from images locally |
 | cors | Cross-origin requests |
 | dotenv | Environment config |
 
@@ -142,9 +142,9 @@ patient-management-system/
 ## 🚀 Getting Started
 
 ### Prerequisites
-- **Node.js** v18+
+- **Node.js** v22.16 or later
 - **Supabase** account (free tier)
-- **Groq** API key (free tier)
+- **Local AI only** — Python 3.11, a supported Mac and access to the [LiteRT-LM MedGemma bundle](https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm)
 
 ### 1. Clone the repository
 ```bash
@@ -166,7 +166,7 @@ DATABASE_URL=your_supabase_connection_pooler_url
 SUPABASE_URL=your_supabase_url
 SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_JWT_SECRET=your_supabase_jwt_secret
-GROQ_API_KEY=your_groq_api_key
+MEDGEMMA_ENABLED=false
 ```
 
 Run database migrations and seed NMC data:
@@ -201,6 +201,50 @@ npm run dev
 
 ---
 
+### Password recovery
+
+In Supabase Authentication → URL Configuration, allow the exact recovery URLs for the development origins in use, including `http://localhost:5173/reset-password` and `http://localhost:5174/reset-password`. Keep the recovery email template pointed at the Supabase confirmation URL. See [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) and [PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow).
+
+From the sign-in screen, choose **Forgot password?** and request a link. Open the latest link in the same browser profile, on the same device and port. After saving a new password, sign in again. Never share recovery links, verification codes or passwords.
+
+## Run MedGemma locally
+
+This research preview uses synthetic data. It cannot establish diagnoses, assess urgency or recommend treatment. A clinician must independently verify outputs before any clinical use. [Google’s model guidance](https://developers.google.com/edge/litert-lm/models/medgemma-2) describes its intended use and limits.
+
+1. In the [model repository](https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm), review the license and acknowledge it if you agree. Save `medgemma-2-e4b-it.litertlm` in Downloads, or sign in with the approved account using the Hugging Face CLI. The setup script checks the SHA-256 hash against the pinned release and imports the file into the ignored `.medgemma/` directory.
+2. Set `MEDGEMMA_ENABLED=true` in `server/.env`. Set a single `VITE_API_URL=http://localhost:8000/api` in `client/.env`. Keep the hosted deployment separate.
+3. From the repository root, run setup once. Then start the model, API and UI in separate terminals.
+
+```bash
+bash scripts/medgemma.sh setup
+bash scripts/medgemma.sh serve
+npm --prefix server run dev
+npm --prefix client run dev
+```
+
+Open [local MediCare](http://localhost:5173) or [the second development port](http://localhost:5174) and sign in as a patient. The API authenticates with Supabase, so sign-in and token checks still require connectivity. Only the local browser and local Express API can use these AI routes. The model listens on loopback without authentication, so use a trusted Mac and keep port 9379 private. The launcher discards runtime output because it may contain input text.
+
+- Submit one request at a time. The API allows 120 seconds and returns a retry message on failure. There is no external AI fallback.
+- **Analyze image** reviews a JPG, PNG, WebP or selected PDF page and looks for printed findings. An ECG tracing alone stays **Needs review**. Paste the written interpretation if available. Check all extracted text against the original.
+- Use **Transcribe image**, **Read selected page** or **Paste report text** for written results. Keep each test, value, unit, flag and reference interval on one line. After checking the text, select **Check results and explain findings**.
+- **Normal** and **Abnormal** reflect explicit written conclusions, flags or comparisons with the report’s own two-sided ranges. Individual results may show **High** or **Low**. Missing ranges, conflicting units, unclear wording and unsupported formats may require review. The app checks only the submitted text. MedGemma explains up to six lines. These results cannot establish a diagnosis.
+- Use up to 1,600 characters for symptoms and 2,600 for reviewed report text. Select one PDF page at a time. Read as scan if the PDF has incomplete text. Check the transcription before continuing. Files are limited to 6 MiB so Base64 uploads fit within the server limit. Still images support JPG, PNG and WebP up to 20 megapixels.
+- Run `npm --prefix server test` for isolated API tests and `node scripts/check-medgemma.cjs` for synthetic prompts against a running model. Run `npm --prefix client run build` to verify the client bundle.
+- To disable local AI, set `MEDGEMMA_ENABLED=false`, restart Express and stop LiteRT-LM with Ctrl+C. The other routes remain available. The previous implementation is on the original branch. Keep existing hosting and credentials separate from this local setup.
+
+### Local verification on 18 December 2026
+
+One run on a 16 GB M4 MacBook Air with LiteRT-LM 0.21.0 and a 4,096-token context produced the following timings. These are single synthetic examples, not clinical benchmarks or latency guarantees.
+
+| Test | Elapsed | Observed result |
+|---|---:|---|
+| First symptom request including model loading | 19.2 s | Returned a structured summary and visit questions |
+| Repeated symptom request | 7.5 s | Returned a structured summary and visit questions |
+| One-line written report | 4.6 s | Kept the original value, units and reference range |
+| Image transcription | 18.1 s | Read the value 87 mg/dL from a synthetic image |
+
+The isolated browser test used a simulated patient login with the real React screens, Express routes and local model. A separate blank image produced a request for a clearer copy. A synthetic report instruction was quoted as source text and disregarded. These checks cover the sample inputs only. The model and compiled caches used about 7.4 GiB of disk space, excluding the original download and Python environment.
+
 ## 🔑 Environment Variables
 
 ### Server (`server/.env`)
@@ -213,7 +257,7 @@ npm run dev
 | `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_ANON_KEY` | Supabase anonymous key |
 | `SUPABASE_JWT_SECRET` | Supabase JWT secret |
-| `GROQ_API_KEY` | Groq API key for AI features |
+| `MEDGEMMA_ENABLED` | Set to `true` only on the Mac running LiteRT-LM. The default is disabled. |
 
 ### Client (`client/.env`)
 
@@ -249,11 +293,12 @@ npm run dev
 ### Appointments
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/appointments` | Book a new appointment |
+| GET | `/api/appointments/availability?doctorId=UUID&start=YYYY-MM-DD` | Patients can see seven days of free, occupied and past slots. The start date defaults to today in India. |
+| POST | `/api/appointments` | Submit `doctorId`, the selected slot’s ISO timestamp as `date`, and `reason`. A concurrent booking returns HTTP 409. |
 | GET | `/api/appointments/my` | Get patient's appointments |
-| GET | `/api/appointments/doctor` | Get doctor's appointments |
+| GET | `/api/appointments` | Get doctor's appointments |
 | PATCH | `/api/appointments/:id/status` | Update appointment status |
-| DELETE | `/api/appointments/:id` | Cancel an appointment |
+| PATCH | `/api/appointments/:id/cancel` | Cancel an appointment |
 
 ### Patients
 | Method | Endpoint | Description |
@@ -273,17 +318,14 @@ npm run dev
 ### AI
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/ai/symptom-check` | AI-powered symptom analysis |
-| POST | `/api/ai/analyze-report` | AI-powered medical report analysis |
+| POST | `/api/ai/symptom-check` | Submit `symptoms` for a summary, missing details and questions |
+| POST | `/api/ai/analyze-report` | Images require `type: "image"`, `mimeType` and raw Base64 in `content`. Use `mode: "visual"` for review and an optional draft, or `mode: "transcribe"` (default) for text extraction. Send verified `content` with `type: "text"` for status, counts, unassessed line count and findings. |
 
 ---
 
-## 🧪 Test Credentials
+## 🧪 Test accounts
 
-| Role | Email | Password |
-|------|-------|----------|
-| Doctor | dr.rajesh@gmail.com | Doctor@123 |
-| Patient | rautsamarth282@gmail.com | your_password |
+Create your own doctor and patient accounts in a development Supabase project. Use synthetic records and keep passwords and API keys out of version control.
 
 > **Note:** The backend is hosted on Render's free tier and may take 30–50 seconds to wake up on first request.
 

@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const {
+  getAvailability,
   bookAppointment,
   getMyAppointments,
   getDoctorAppointments,
@@ -14,6 +15,7 @@ const { createAppointmentSchema, updateAppointmentSchema } = require("../validat
 
 // ── Patient routes ────────────────────────────────
 router.post("/", verifyToken, checkRole("PATIENT"), validate(createAppointmentSchema), bookAppointment);
+router.get("/availability", verifyToken, checkRole("PATIENT"), getAvailability);
 router.get("/my", verifyToken, checkRole("PATIENT"), getMyAppointments);
 router.patch("/:id/cancel", verifyToken, checkRole("PATIENT"), cancelAppointment);
 

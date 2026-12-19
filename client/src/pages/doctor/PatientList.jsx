@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Users, ArrowRight } from "lucide-react";
 import PageWrapper from "../../components/layout/PageWrapper";
@@ -13,7 +13,7 @@ export default function PatientList() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
 
-  const fetchPatients = async () => {
+  const fetchPatients = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getAllPatients({ search, page, limit: 10 });
@@ -24,12 +24,12 @@ export default function PatientList() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, page]);
 
   useEffect(() => {
     const delay = setTimeout(fetchPatients, 300);
     return () => clearTimeout(delay);
-  }, [search, page]);
+  }, [fetchPatients]);
 
   return (
     <PageWrapper title="Patients" subtitle={`${pagination.total || 0} total patients`}>
@@ -39,11 +39,11 @@ export default function PatientList() {
         <div style={{ position: "relative", maxWidth: "380px" }}>
           <Search size={16} style={{
             position: "absolute", left: "14px", top: "50%",
-            transform: "translateY(-50%)", color: "#94a3b8",
+            transform: "translateY(-50%)", color: "var(--color-text-muted)",
           }} />
           <input
             type="text"
-            placeholder="Search by name or phone..."
+            aria-label="Search patients by name or phone" placeholder="Search by name or phone…"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="form-input"
@@ -53,7 +53,7 @@ export default function PatientList() {
       </div>
 
       {/* Table */}
-      <div className="card" style={{ overflow: "hidden" }}>
+      <div className="card table-wrap patients-table">
         <table className="data-table">
           <thead>
             <tr>
@@ -68,7 +68,7 @@ export default function PatientList() {
                 <td colSpan={6} style={{ padding: "4rem", textAlign: "center" }}>
                   <div style={{
                     width: "28px", height: "28px",
-                    border: "3px solid #2563eb", borderTopColor: "transparent",
+                    border: "3px solid var(--color-primary)", borderTopColor: "transparent",
                     borderRadius: "50%", animation: "spin 0.8s linear infinite",
                     margin: "0 auto",
                   }} />
@@ -78,7 +78,7 @@ export default function PatientList() {
               <tr>
                 <td colSpan={6}>
                   <div className="empty-state">
-                    <div className="empty-state-icon"><Users size={22} color="#94a3b8" /></div>
+                    <div className="empty-state-icon"><Users size={22} /></div>
                     <h3>No patients found</h3>
                     <p>Try a different search term</p>
                   </div>
@@ -89,15 +89,13 @@ export default function PatientList() {
                 <tr key={patient.id}>
                   <td>
                     <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                      <div className="avatar avatar-sm" style={{ background: "#eff6ff", color: "#2563eb", borderRadius: "10px" }}>
+                      <div className="avatar avatar-sm" style={{ background: "var(--color-primary-light)", color: "var(--color-primary)", borderRadius: "10px" }}>
                         {patient.name[0]}
                       </div>
-                      <span style={{ fontWeight: "600", color: "#0f172a" }}>
-                        {patient.name}
-                      </span>
+                      <button className="patient-name" onClick={() => navigate(`/doctor/patients/${patient.id}`)}>{patient.name}</button>
                     </div>
                   </td>
-                  <td style={{ color: "#64748b" }}>
+                  <td style={{ color: "var(--color-text-secondary)" }}>
                     {patient.gender?.charAt(0) + patient.gender?.slice(1).toLowerCase()}
                   </td>
                   <td>
@@ -105,18 +103,18 @@ export default function PatientList() {
                       <span style={{
                         fontSize: "0.75rem", fontWeight: "700",
                         padding: "3px 10px", borderRadius: "999px",
-                        background: "#eff6ff", color: "#2563eb",
+                        background: "var(--color-primary-light)", color: "var(--color-primary)",
                       }}>
                         {patient.bloodGroup.replace("_", " ")}
                       </span>
                     ) : (
-                      <span style={{ color: "#cbd5e1" }}>—</span>
+                      <span style={{ color: "var(--input-border)" }}>—</span>
                     )}
                   </td>
-                  <td style={{ color: "#64748b" }}>
-                    {patient.phone || <span style={{ color: "#cbd5e1" }}>—</span>}
+                  <td style={{ color: "var(--color-text-secondary)" }}>
+                    {patient.phone || <span style={{ color: "var(--input-border)" }}>—</span>}
                   </td>
-                  <td style={{ fontSize: "0.8rem", color: "#94a3b8" }}>
+                  <td style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
                     {formatDate(patient.createdAt)}
                   </td>
                   <td>
@@ -124,12 +122,12 @@ export default function PatientList() {
                       onClick={() => navigate(`/doctor/patients/${patient.id}`)}
                       style={{
                         display: "flex", alignItems: "center", gap: "4px",
-                        color: "#2563eb", fontSize: "0.8rem", fontWeight: "700",
+                        color: "var(--color-primary)", fontSize: "0.8rem", fontWeight: "700",
                         background: "none", border: "none", cursor: "pointer",
                         fontFamily: "inherit", padding: "6px 12px",
                         borderRadius: "8px", transition: "background 0.15s ease",
                       }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = "#eff6ff"}
+                      onMouseEnter={(e) => e.currentTarget.style.background = "var(--color-primary-light)"}
                       onMouseLeave={(e) => e.currentTarget.style.background = "none"}
                     >
                       View <ArrowRight size={13} />
@@ -145,10 +143,10 @@ export default function PatientList() {
         {pagination.totalPages > 1 && (
           <div style={{
             padding: "1rem 1.5rem",
-            borderTop: "1px solid #f1f5f9",
+            borderTop: "1px solid var(--color-border-light)",
             display: "flex", alignItems: "center", justifyContent: "space-between",
           }}>
-            <p style={{ fontSize: "0.8rem", color: "#94a3b8" }}>
+            <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
               Showing {patients.length} of {pagination.total} patients
             </p>
             <div style={{ display: "flex", gap: "8px" }}>

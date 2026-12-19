@@ -36,3 +36,7 @@ vite.config.ts.timestamp-*
 .parcel-cache
 coverage/
 *.tsbuildinfo
+
+# Local MedGemma environment and weights
+.venv-medgemma/
+.medgemma/

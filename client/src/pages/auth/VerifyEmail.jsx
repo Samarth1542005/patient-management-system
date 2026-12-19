@@ -1,159 +1,60 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { createClient } from "@supabase/supabase-js";
-import { CheckCircle, XCircle, Loader } from "lucide-react";
+import AuthLayout from "./AuthLayout";
 
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-);
+async function verifyEmail(search, hash) {
+  const params = new URLSearchParams(search);
+  const fragment = new URLSearchParams(hash.slice(1));
+  const tokenHash = params.get("token_hash");
+  const type = params.get("type");
+  const accessToken = fragment.get("access_token");
+  const invalid = "This verification link is missing or expired. Request a new link and try again.";
+  if (!accessToken && !(tokenHash && ["signup", "email"].includes(type))) return invalid;
+
+  // The email link can contain either a one-time hash or a confirmed session.
+  // Keep the callback separate from the application's password login.
+  const supabase = createClient(
+    import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
+  );
+  const { data, error } = accessToken
+    ? await supabase.auth.getUser(accessToken)
+    : await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+  return !error && data.user?.email_confirmed_at ? null : invalid;
+}
 
 export default function VerifyEmail() {
-  const [searchParams] = useSearchParams();
+  const { search, hash } = useLocation();
   const navigate = useNavigate();
-  const [status, setStatus] = useState("verifying"); // verifying | success | error
+  const [status, setStatus] = useState("verifying");
   const [message, setMessage] = useState("");
+  const verification = useRef(null);
 
   useEffect(() => {
-    const verifyToken = async () => {
-      const tokenHash = searchParams.get("token_hash");
-      const type = searchParams.get("type");
-
-      if (!tokenHash || type !== "email") {
-        setStatus("error");
-        setMessage("Invalid or missing verification link.");
-        return;
-      }
-
-      const { error } = await supabase.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: "email",
-      });
-
+    let active = true;
+    let timer;
+    // Strict Mode replays effects. A single-use token must only be sent once.
+    verification.current ??= verifyEmail(search, hash).catch(() => "Could not reach the verification service. Please retry.");
+    verification.current.then(error => {
+      if (!active) return;
+      window.history.replaceState(window.history.state, "", "/verify-email");
       if (error) {
         setStatus("error");
-        setMessage(error.message || "Verification failed. The link may have expired.");
+        setMessage(error);
       } else {
         setStatus("success");
-        await supabase.auth.signOut();
-        setTimeout(() => navigate("/login", { state: { verified: true } }), 2500);
+        timer = setTimeout(() => navigate("/login", { replace: true, state: { verified: true } }), 2000);
       }
+    });
+    return () => {
+      active = false;
+      clearTimeout(timer);
     };
+  }, [search, hash, navigate]);
 
-    verifyToken();
-  }, []);
-
-  const cardStyle = {
-    backgroundColor: "#fff",
-    border: "1px solid #e2e8f0",
-    borderRadius: "20px",
-    padding: "48px 40px",
-    maxWidth: "420px",
-    width: "100%",
-    textAlign: "center",
-    boxShadow: "0 4px 24px rgba(0,0,0,0.06)",
-  };
-
-  return (
-    <div style={{
-      minHeight: "100vh",
-      backgroundColor: "#f8fafc",
-      display: "flex",
-      fontFamily: "'DM Sans', sans-serif",
-    }}>
-
-      {/* Left branding strip */}
-      <div style={{
-        width: "42px",
-        background: "linear-gradient(180deg, #1e3a8a, #2563eb)",
-        display: "flex", alignItems: "center", justifyContent: "center",
-      }}>
-        <span style={{
-          color: "white", fontWeight: "800", fontSize: "0.75rem",
-          letterSpacing: "0.15em", writingMode: "vertical-rl",
-          textTransform: "uppercase", opacity: 0.7,
-        }}>MediCare</span>
-      </div>
-
-      {/* Main content */}
-      <div style={{
-        flex: 1, display: "flex",
-        alignItems: "center", justifyContent: "center",
-        padding: "2rem",
-      }}>
-
-        {/* Verifying */}
-        {status === "verifying" && (
-          <div style={cardStyle}>
-            <Loader
-              size={48} color="#2563eb"
-              style={{ animation: "spin 1s linear infinite", margin: "0 auto 24px" }}
-            />
-            <h2 style={{ color: "#0f172a", fontSize: "1.4rem", fontWeight: "800", marginBottom: "10px" }}>
-              Verifying your email...
-            </h2>
-            <p style={{ color: "#64748b", fontSize: "0.9rem" }}>
-              Please wait a moment.
-            </p>
-          </div>
-        )}
-
-        {/* Success */}
-        {status === "success" && (
-          <div style={cardStyle}>
-            <CheckCircle
-              size={56} color="#16a34a"
-              style={{ margin: "0 auto 24px" }}
-            />
-            <h2 style={{ color: "#0f172a", fontSize: "1.4rem", fontWeight: "800", marginBottom: "10px" }}>
-              Email Verified!
-            </h2>
-            <p style={{ color: "#64748b", fontSize: "0.95rem", marginBottom: "8px" }}>
-              Your account has been successfully verified.
-            </p>
-            <p style={{ color: "#94a3b8", fontSize: "0.85rem" }}>
-              Redirecting you to login...
-            </p>
-          </div>
-        )}
-
-        {/* Error */}
-        {status === "error" && (
-          <div style={cardStyle}>
-            <XCircle
-              size={56} color="#dc2626"
-              style={{ margin: "0 auto 24px" }}
-            />
-            <h2 style={{ color: "#0f172a", fontSize: "1.4rem", fontWeight: "800", marginBottom: "10px" }}>
-              Verification Failed
-            </h2>
-            <p style={{ color: "#64748b", fontSize: "0.95rem", marginBottom: "24px" }}>
-              {message}
-            </p>
-            <button
-              onClick={() => navigate("/login")}
-              style={{
-                width: "100%", padding: "13px",
-                backgroundColor: "#2563eb", color: "#fff",
-                border: "none", borderRadius: "12px",
-                fontSize: "0.95rem", fontWeight: "600",
-                cursor: "pointer",
-                boxShadow: "0 2px 8px rgba(37,99,235,0.3)",
-              }}
-            >
-              Back to Login
-            </button>
-          </div>
-        )}
-
-      </div>
-
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
-    </div>
-  );
+  const titles = { verifying: "Verifying your email…", success: "Email verified", error: "Verification failed" };
+  return <AuthLayout title={titles[status]} description={message || (status === "success" ? "Returning to sign in…" : "Please wait while we check your link.")}>
+    {status === "error" && <button className="btn btn-primary" onClick={() => navigate("/login")}>Back to sign in</button>}
+  </AuthLayout>;
 }

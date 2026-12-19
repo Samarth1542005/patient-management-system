@@ -1,34 +1,35 @@
 const prisma = require("../lib/prisma");
 const { sendSuccess, sendError } = require("../utils/response");
 
-// ── BOOK APPOINTMENT (Patient only) ───────────────
+const { availabilityQuery } = require("../validators/appointment.validator");
+const { weeklyAvailability, reserve, blocking } = require("../services/availability");
+
+const getAvailability = async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const query = availabilityQuery.safeParse(req.query);
+  if (!query.success) return sendError(res, 400, "Select a valid doctor and calendar date.");
+  const { doctorId, start } = query.data;
+  try {
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { id: true } });
+    if (!doctor) return sendError(res, 404, "Doctor not found.");
+    const week = await weeklyAvailability(prisma, doctorId, start);
+    return sendSuccess(res, 200, "Appointment availability", week);
+  } catch {
+    return sendError(res, 500, "Could not load the calendar. Try again.");
+  }
+};
+
 const bookAppointment = async (req, res) => {
   try {
-    const { doctorId, date, reason } = req.body;
-
     const patient = await prisma.patient.findUnique({
-      where: { userId: req.user.id },
+      where: { userId: req.user.id }, select: { id: true },
     });
-
     if (!patient) return sendError(res, 404, "Patient profile not found.");
-
-    const appointment = await prisma.appointment.create({
-      data: {
-        patientId: patient.id,
-        doctorId,
-        date: new Date(date),
-        reason,
-      },
-      include: {
-        doctor: true,
-        patient: true,
-      },
-    });
-
-    return sendSuccess(res, 201, "Appointment booked successfully.", appointment);
-  } catch (err) {
-    console.error(err);
-    return sendError(res, 500, "Something went wrong.");
+    const result = await reserve(prisma, patient.id, req.body);
+    if (!result.appointment) return sendError(res, result.status, result.message);
+    return sendSuccess(res, 201, "Appointment requested.", result.appointment);
+  } catch {
+    return sendError(res, 500, "Could not book the appointment. Try again.");
   }
 };
 
@@ -100,14 +101,19 @@ const updateAppointmentStatus = async (req, res) => {
       return sendError(res, 403, "Forbidden. You can only update your own appointments.");
     }
 
+    // Released slots may already belong to a different booking.
+    if (!blocking.includes(appointment.status) && blocking.includes(status)) {
+      return sendError(res, 409, "This appointment was released. Request a new slot.");
+    }
     const updated = await prisma.appointment.update({
-      where: { id: req.params.id },
+      where: { id: req.params.id, status: appointment.status },
       data: { status, notes },
       include: { patient: true, doctor: true },
     });
 
     return sendSuccess(res, 200, "Appointment updated successfully.", updated);
   } catch (err) {
+    if (err.code === "P2025") return sendError(res, 409, "Appointment changed. Refresh and try again.");
     console.error(err);
     return sendError(res, 500, "Something went wrong.");
   }
@@ -144,6 +150,7 @@ const cancelAppointment = async (req, res) => {
 };
 
 module.exports = {
+  getAvailability,
   bookAppointment,
   getMyAppointments,
   getDoctorAppointments,

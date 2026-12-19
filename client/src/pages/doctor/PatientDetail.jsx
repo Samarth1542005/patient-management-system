@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
+import Modal from "../../components/shared/Modal";
+import MedicineList from "../../components/shared/MedicineList";
+import { useState, useEffect, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { User, Heart, Activity, FileText, Calendar } from "lucide-react";
 import PageWrapper from "../../components/layout/PageWrapper";
 import { getPatientHistory, addMedicalHistory, addVitalSigns } from "../../api/patients";
-import { formatDate, formatDateTime, getStatusColor, getSeverityColor } from "../../lib/utils";
+import { formatDate, formatAppointmentTime, formatDateTime, getStatusColor, getSeverityColor } from "../../lib/utils";
 
 export default function PatientDetail() {
   const { id } = useParams();
@@ -21,7 +23,7 @@ export default function PatientDetail() {
     condition: "", severity: "MILD", diagnosedAt: "", notes: ""
   });
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const res = await getPatientHistory(id);
       setData(res.data.data);
@@ -30,9 +32,9 @@ export default function PatientDetail() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
-  useEffect(() => { fetchData(); }, [id]);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleAddVitals = async (e) => {
     e.preventDefault();
@@ -75,11 +77,11 @@ export default function PatientDetail() {
 
   if (loading) {
     return (
-      <PageWrapper title="Patient Detail">
+      <PageWrapper title="Patient details">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "16rem" }}>
           <div style={{
             width: "32px", height: "32px",
-            border: "3px solid #2563eb", borderTopColor: "transparent",
+            border: "3px solid var(--color-primary)", borderTopColor: "transparent",
             borderRadius: "50%", animation: "spin 0.8s linear infinite",
           }} />
         </div>
@@ -87,22 +89,25 @@ export default function PatientDetail() {
     );
   }
 
+  if (!data) return <PageWrapper title="Patient details">
+    <p className="notice" role="alert">Couldn’t load this patient’s record. Refresh to try again.</p>
+  </PageWrapper>;
   const { patient, appointments, prescriptions, medicalHistory, vitalSigns } = data;
 
   return (
-    <PageWrapper title="Patient Detail" subtitle={patient?.name}>
+    <PageWrapper title="Patient details" subtitle={patient?.name}>
 
       {/* Patient Info Card */}
       <div className="card" style={{ padding: "1.5rem", marginBottom: "1.5rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div className="avatar avatar-lg" style={{
-            background: "linear-gradient(135deg, #dbeafe, #eff6ff)",
-            color: "#2563eb", borderRadius: "50%",
+            background: "var(--color-primary-light)",
+            color: "var(--color-primary)", borderRadius: "50%",
           }}>
             {patient?.name?.[0]}
           </div>
           <div style={{ flex: 1 }}>
-            <h2 style={{ fontSize: "1.125rem", fontWeight: "700", color: "#0f172a", marginBottom: "6px" }}>{patient?.name}</h2>
+            <h2 style={{ fontSize: "1.125rem", fontWeight: "700", color: "var(--color-text)", marginBottom: "6px" }}>{patient?.name}</h2>
             <div style={{ display: "flex", gap: "20px", flexWrap: "wrap" }}>
               {[
                 { label: "DOB", value: formatDate(patient?.dob) },
@@ -111,8 +116,8 @@ export default function PatientDetail() {
                 { label: "Phone", value: patient?.phone || "—" },
               ].map((item) => (
                 <div key={item.label} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontWeight: "500" }}>{item.label}:</span>
-                  <span style={{ fontSize: "0.8rem", color: "#475569", fontWeight: "600" }}>{item.value}</span>
+                  <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", fontWeight: "500" }}>{item.label}:</span>
+                  <span style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)", fontWeight: "600" }}>{item.value}</span>
                 </div>
               ))}
             </div>
@@ -142,22 +147,22 @@ export default function PatientDetail() {
 
         {/* Overview */}
         {activeTab === "overview" && (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
+          <div className="detail-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
             <div className="card" style={{ padding: "1.5rem" }}>
-              <h3 style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.9rem", marginBottom: "1rem" }}>Contact Information</h3>
+              <h3 style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.9rem", marginBottom: "1rem" }}>Contact Information</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 <div>
-                  <p style={{ fontSize: "0.7rem", color: "#94a3b8", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "4px" }}>Address</p>
-                  <p style={{ fontSize: "0.875rem", color: "#334155" }}>{patient?.address || "—"}</p>
+                  <p style={{ fontSize: "0.7rem", color: "var(--color-text-muted)", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "4px" }}>Address</p>
+                  <p style={{ fontSize: "0.875rem", color: "var(--color-text)" }}>{patient?.address || "—"}</p>
                 </div>
                 <div>
-                  <p style={{ fontSize: "0.7rem", color: "#94a3b8", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "4px" }}>Emergency Contact</p>
-                  <p style={{ fontSize: "0.875rem", color: "#334155" }}>{patient?.emergencyContact || "—"}</p>
+                  <p style={{ fontSize: "0.7rem", color: "var(--color-text-muted)", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "4px" }}>Emergency Contact</p>
+                  <p style={{ fontSize: "0.875rem", color: "var(--color-text)" }}>{patient?.emergencyContact || "—"}</p>
                 </div>
               </div>
             </div>
             <div className="card" style={{ padding: "1.5rem" }}>
-              <h3 style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.9rem", marginBottom: "1rem" }}>Summary</h3>
+              <h3 style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.9rem", marginBottom: "1rem" }}>Summary</h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 {[
                   { label: "Total Appointments", value: appointments?.length },
@@ -165,8 +170,8 @@ export default function PatientDetail() {
                   { label: "Medical Conditions", value: medicalHistory?.length },
                 ].map((item) => (
                   <div key={item.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <p style={{ fontSize: "0.8rem", color: "#64748b" }}>{item.label}</p>
-                    <p style={{ fontSize: "1rem", fontWeight: "700", color: "#0f172a" }}>{item.value}</p>
+                    <p style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>{item.label}</p>
+                    <p style={{ fontSize: "1rem", fontWeight: "700", color: "var(--color-text)" }}>{item.value}</p>
                   </div>
                 ))}
               </div>
@@ -176,7 +181,7 @@ export default function PatientDetail() {
 
         {/* Appointments */}
         {activeTab === "appointments" && (
-          <div className="card" style={{ overflow: "hidden" }}>
+          <div className="card table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -188,10 +193,10 @@ export default function PatientDetail() {
                   <tr><td colSpan={4}><div className="empty-state"><h3>No appointments</h3></div></td></tr>
                 ) : appointments?.map((appt) => (
                   <tr key={appt.id}>
-                    <td style={{ color: "#334155" }}>{formatDateTime(appt.date)}</td>
-                    <td style={{ color: "#334155" }}>{appt.reason}</td>
-                    <td><span className={`status-badge ${getStatusColor(appt.status)}`}>{appt.status}</span></td>
-                    <td style={{ color: "#64748b" }}>{appt.notes || "—"}</td>
+                    <td style={{ color: "var(--color-text)" }}>{formatAppointmentTime(appt.date)}</td>
+                    <td style={{ color: "var(--color-text)" }}>{appt.reason}</td>
+                    <td><span className={`status-badge ${getStatusColor(appt.status)}`}>{appt.status?.toLowerCase()}</span></td>
+                    <td style={{ color: "var(--color-text-secondary)" }}>{appt.notes || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -206,28 +211,14 @@ export default function PatientDetail() {
               <div className="card empty-state"><h3>No prescriptions</h3></div>
             ) : prescriptions?.map((presc) => (
               <div key={presc.id} className="card" style={{ padding: "1.5rem" }}>
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: presc.notes ? "0.75rem" : "1rem" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginBottom: presc.notes ? "0.75rem" : "1rem" }}>
                   <div>
-                    <h3 style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.95rem" }}>{presc.diagnosis}</h3>
-                    <p style={{ fontSize: "0.75rem", color: "#94a3b8", marginTop: "3px" }}>{formatDateTime(presc.createdAt)}</p>
+                    <h3 style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.95rem" }}>{presc.diagnosis}</h3>
+                    <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", marginTop: "3px" }}>{formatDateTime(presc.createdAt)}</p>
                   </div>
                 </div>
-                {presc.notes && <p style={{ fontSize: "0.84rem", color: "#64748b", marginBottom: "1rem", fontStyle: "italic" }}>{presc.notes}</p>}
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  {presc.medicines?.map((med) => (
-                    <div key={med.id} style={{
-                      display: "flex", alignItems: "center", gap: "16px",
-                      background: "#f8fafc", borderRadius: "10px",
-                      padding: "10px 14px",
-                    }}>
-                      <span style={{ fontSize: "0.84rem", fontWeight: "600", color: "#0f172a", minWidth: "120px" }}>{med.name}</span>
-                      <span style={{ fontSize: "0.75rem", color: "#2563eb", background: "#eff6ff", padding: "2px 8px", borderRadius: "6px", fontWeight: "600" }}>{med.dosage}</span>
-                      <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{med.frequency}</span>
-                      <span style={{ fontSize: "0.75rem", color: "#64748b" }}>{med.duration}</span>
-                      {med.instructions && <span style={{ fontSize: "0.75rem", color: "#94a3b8", fontStyle: "italic" }}>{med.instructions}</span>}
-                    </div>
-                  ))}
-                </div>
+                {presc.notes && <p style={{ fontSize: "0.84rem", color: "var(--color-text-secondary)", marginBottom: "1rem", fontStyle: "italic" }}>{presc.notes}</p>}
+                <MedicineList medicines={presc.medicines} />
               </div>
             ))}
           </div>
@@ -244,24 +235,24 @@ export default function PatientDetail() {
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {medicalHistory?.length === 0 ? (
                 <div className="card empty-state">
-                  <div className="empty-state-icon"><Heart size={22} color="#94a3b8" /></div>
+                  <div className="empty-state-icon"><Heart size={22} /></div>
                   <h3>No medical history</h3>
                   <p>Add conditions using the button above</p>
                 </div>
               ) : medicalHistory?.map((item) => (
                 <div key={item.id} className="card" style={{
                   padding: "1.25rem 1.5rem",
-                  display: "flex", alignItems: "flex-start", justifyContent: "space-between",
+                  display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "12px",
                 }}>
                   <div>
-                    <h4 style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.9rem" }}>{item.condition}</h4>
+                    <h4 style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.9rem" }}>{item.condition}</h4>
                     <div style={{ display: "flex", gap: "16px", marginTop: "6px" }}>
-                      <p style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Diagnosed: {formatDate(item.diagnosedAt)}</p>
-                      <p style={{ fontSize: "0.8rem", color: item.resolvedAt ? "#059669" : "#d97706" }}>
+                      <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>Diagnosed: {formatDate(item.diagnosedAt)}</p>
+                      <p style={{ fontSize: "0.8rem", color: item.resolvedAt ? "var(--color-success)" : "var(--color-warning)" }}>
                         {item.resolvedAt ? `Resolved: ${formatDate(item.resolvedAt)}` : "Ongoing"}
                       </p>
                     </div>
-                    {item.notes && <p style={{ fontSize: "0.84rem", color: "#64748b", marginTop: "8px" }}>{item.notes}</p>}
+                    {item.notes && <p style={{ fontSize: "0.84rem", color: "var(--color-text-secondary)", marginTop: "8px" }}>{item.notes}</p>}
                   </div>
                   <span className={`status-badge ${getSeverityColor(item.severity)}`}>{item.severity}</span>
                 </div>
@@ -278,7 +269,7 @@ export default function PatientDetail() {
                 + Record Vitals
               </button>
             </div>
-            <div className="card" style={{ overflow: "hidden" }}>
+            <div className="card table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -288,17 +279,17 @@ export default function PatientDetail() {
                 <tbody>
                   {vitalSigns?.length === 0 ? (
                     <tr><td colSpan={6}><div className="empty-state">
-                      <div className="empty-state-icon"><Activity size={22} color="#94a3b8" /></div>
+                      <div className="empty-state-icon"><Activity size={22} /></div>
                       <h3>No vitals recorded</h3><p>Record vitals using the button above</p>
                     </div></td></tr>
                   ) : vitalSigns?.map((v) => (
                     <tr key={v.id}>
-                      <td style={{ color: "#334155" }}>{formatDateTime(v.recordedAt)}</td>
-                      <td><span style={{ fontWeight: "600", color: "#0f172a", background: "#f8fafc", padding: "3px 10px", borderRadius: "6px", fontSize: "0.84rem" }}>{v.bloodPressure || "—"}</span></td>
-                      <td style={{ color: "#334155" }}>{v.heartRate ? `${v.heartRate} bpm` : "—"}</td>
-                      <td style={{ color: "#334155" }}>{v.temperature ? `${v.temperature}°C` : "—"}</td>
-                      <td style={{ color: "#334155" }}>{v.weight ? `${v.weight} kg` : "—"}</td>
-                      <td style={{ color: "#334155" }}>{v.oxygenSat ? `${v.oxygenSat}%` : "—"}</td>
+                      <td style={{ color: "var(--color-text)" }}>{formatDateTime(v.recordedAt)}</td>
+                      <td><span style={{ fontWeight: "600", color: "var(--color-text)", background: "var(--color-bg-subtle)", padding: "3px 10px", borderRadius: "6px", fontSize: "0.84rem" }}>{v.bloodPressure || "—"}</span></td>
+                      <td style={{ color: "var(--color-text)" }}>{v.heartRate ? `${v.heartRate} bpm` : "—"}</td>
+                      <td style={{ color: "var(--color-text)" }}>{v.temperature ? `${v.temperature}°C` : "—"}</td>
+                      <td style={{ color: "var(--color-text)" }}>{v.weight ? `${v.weight} kg` : "—"}</td>
+                      <td style={{ color: "var(--color-text)" }}>{v.oxygenSat ? `${v.oxygenSat}%` : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -310,24 +301,23 @@ export default function PatientDetail() {
 
       {/* Vitals Modal */}
       {showVitalsModal && (
-        <div className="modal-overlay" onClick={() => setShowVitalsModal(false)}>
-          <div className="modal-content" style={{ maxWidth: "480px" }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontWeight: "800", color: "#0f172a", fontSize: "1.05rem", marginBottom: "1.5rem" }}>Record Vital Signs</h3>
+        <Modal label="Record vital signs" width={480} onDismiss={() => setShowVitalsModal(false)}>
+            <h3 style={{ fontWeight: "800", color: "var(--color-text)", fontSize: "1.05rem", marginBottom: "1.5rem" }}>Record Vital Signs</h3>
             <form onSubmit={handleAddVitals} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+              <div className="detail-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
                 {[
                   { label: "Blood Pressure", key: "bloodPressure", placeholder: "120/80" },
                   { label: "Heart Rate (bpm)", key: "heartRate", placeholder: "78" },
-                  { label: "Temperature (°C)", key: "temperature", placeholder: "98.6" },
+                  { label: "Temperature (°C)", key: "temperature", placeholder: "°C" },
                   { label: "Weight (kg)", key: "weight", placeholder: "65" },
                   { label: "Height (cm)", key: "height", placeholder: "170" },
                   { label: "SpO2 (%)", key: "oxygenSat", placeholder: "98" },
                 ].map((field) => (
                   <div key={field.key}>
-                    <label className="form-label">{field.label}</label>
+                    <label className="form-label" htmlFor={field.key}>{field.label}</label>
                     <input
                       type="text"
-                      placeholder={field.placeholder}
+                      id={field.key} placeholder={field.placeholder}
                       value={vitalsForm[field.key]}
                       onChange={(e) => setVitalsForm({ ...vitalsForm, [field.key]: e.target.value })}
                       className="form-input"
@@ -340,43 +330,40 @@ export default function PatientDetail() {
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Save Vitals</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Medical History Modal */}
       {showHistoryModal && (
-        <div className="modal-overlay" onClick={() => setShowHistoryModal(false)}>
-          <div className="modal-content" style={{ maxWidth: "480px" }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontWeight: "800", color: "#0f172a", fontSize: "1.05rem", marginBottom: "1.5rem" }}>Add Medical Condition</h3>
+        <Modal label="Add medical condition" width={480} onDismiss={() => setShowHistoryModal(false)}>
+            <h3 style={{ fontWeight: "800", color: "var(--color-text)", fontSize: "1.05rem", marginBottom: "1.5rem" }}>Add Medical Condition</h3>
             <form onSubmit={handleAddHistory} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               <div>
-                <label className="form-label">Condition</label>
-                <input type="text" placeholder="e.g. Type 2 Diabetes" value={historyForm.condition} onChange={(e) => setHistoryForm({ ...historyForm, condition: e.target.value })} required className="form-input" />
+                <label className="form-label" htmlFor="condition">Condition</label>
+                <input id="condition" type="text" placeholder="e.g. Type 2 Diabetes" value={historyForm.condition} onChange={(e) => setHistoryForm({ ...historyForm, condition: e.target.value })} required className="form-input" />
               </div>
               <div>
-                <label className="form-label">Severity</label>
-                <select value={historyForm.severity} onChange={(e) => setHistoryForm({ ...historyForm, severity: e.target.value })} className="form-input">
+                <label className="form-label" htmlFor="severity">Severity</label>
+                <select id="severity" value={historyForm.severity} onChange={(e) => setHistoryForm({ ...historyForm, severity: e.target.value })} className="form-input">
                   <option value="MILD">Mild</option>
                   <option value="MODERATE">Moderate</option>
                   <option value="SEVERE">Severe</option>
                 </select>
               </div>
               <div>
-                <label className="form-label">Diagnosed At</label>
-                <input type="date" value={historyForm.diagnosedAt} onChange={(e) => setHistoryForm({ ...historyForm, diagnosedAt: e.target.value })} required className="form-input" />
+                <label className="form-label" htmlFor="diagnosed">Diagnosed At</label>
+                <input id="diagnosed" type="date" value={historyForm.diagnosedAt} onChange={(e) => setHistoryForm({ ...historyForm, diagnosedAt: e.target.value })} required className="form-input" />
               </div>
               <div>
-                <label className="form-label">Notes</label>
-                <textarea placeholder="Additional notes..." value={historyForm.notes} onChange={(e) => setHistoryForm({ ...historyForm, notes: e.target.value })} rows={3} className="form-input" style={{ resize: "none" }} />
+                <label className="form-label" htmlFor="notes">Notes</label>
+                <textarea id="notes" placeholder="Additional notes..." value={historyForm.notes} onChange={(e) => setHistoryForm({ ...historyForm, notes: e.target.value })} rows={3} className="form-input" style={{ resize: "none" }} />
               </div>
               <div style={{ display: "flex", gap: "10px", marginTop: "0.5rem" }}>
                 <button type="button" onClick={() => setShowHistoryModal(false)} className="btn btn-outline" style={{ flex: 1 }}>Cancel</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Save Condition</button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
 
     </PageWrapper>

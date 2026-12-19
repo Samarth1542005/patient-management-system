@@ -1,0 +1,10 @@
+{
+  "models": {
+    "medgemma-2-e4b": {
+      "backend": "gpu",
+      "vision_backend": "gpu",
+      "max_num_tokens": 4096,
+      "thinking": false
+    }
+  }
+}

@@ -74,18 +74,21 @@ const login = async (req, res) => {
       password,
     });
 
-    if (error) return sendError(res, 401, error.message);
-
-    if (!data.user.email_confirmed_at) {
-      return sendError(res, 403, "Please verify your email before logging in.");
+    if (error?.code === "email_not_confirmed" || (!error && data?.user && !data.user.email_confirmed_at)) {
+      return res.status(403).json({
+        success: false, code: "email_not_confirmed",
+        message: "Please verify your email before logging in.",
+      });
+    }
+    if (error?.status === 429) return sendError(res, 429, "Too many sign-in attempts. Please wait and try again.");
+    if (error && (!error.status || error.status >= 500)) {
+      return sendError(res, 503, "The sign-in service is unavailable. Please try again shortly.");
+    }
+    if (error || !data?.session?.access_token || !data.user) {
+      return sendError(res, 401, "The email or password is incorrect. Please try again.");
     }
 
-    const { access_token, user } = data.session ?
-      { access_token: data.session.access_token, user: data.user } :
-      { access_token: null, user: null };
-
-    if (!access_token) return sendError(res, 401, "Login failed.");
-
+    const { user, session } = data;
     const dbUser = await prisma.user.findUnique({
       where: { id: user.id },
       include: {
@@ -94,8 +97,13 @@ const login = async (req, res) => {
       },
     });
 
+    if (!dbUser) {
+      return sendError(res, 409, "Your account is verified but your MediCare profile is missing. Please contact support.");
+    }
+
+    res.set("Cache-Control", "no-store");
     return sendSuccess(res, 200, "Login successful.", {
-      token: access_token,
+      token: session.access_token,
       user: dbUser,
     });
   } catch (err) {

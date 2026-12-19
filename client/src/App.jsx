@@ -1,10 +1,14 @@
+import { lazy, Suspense } from "react";
 import Landing from "./pages/Landing";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import useAuthStore from "./store/authStore";
 
 // Auth pages
 import Login from "./pages/auth/Login";
+
 import Signup from "./pages/auth/Signup";
+
+import EmailVerificationPending from "./pages/auth/EmailVerificationPending";
 
 // Doctor pages
 import DoctorDashboard from "./pages/doctor/Dashboard";
@@ -22,6 +26,10 @@ import SymptomChecker from "./pages/patient/SymptomChecker";
 import ReportAnalyzer from "./pages/patient/ReportAnalyzer";
 import Profile from "./pages/patient/Profile";
 
+// Load the email callback client only when a recovery or verification page opens.
+const PasswordRecovery = lazy(() => import("./pages/auth/PasswordRecovery"));
+const VerifyEmail = lazy(() => import("./pages/auth/VerifyEmail"));
+
 // Protected route wrapper
 const ProtectedRoute = ({ children, role }) => {
   const { isAuthenticated, user } = useAuthStore();
@@ -37,56 +45,63 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        {/* Landing */}
-        <Route path="/" element={<Landing />} />
+      <Suspense fallback={<p className="notice" role="status">Loading account…</p>}>
+        <Routes>
+          {/* Landing */}
+          <Route path="/" element={<Landing />} />
 
-        {/* Public routes */}
-        <Route
-          path="/login"
-          element={
-            isAuthenticated ? (
-              <Navigate to={user?.role === "DOCTOR" ? "/doctor/dashboard" : "/patient/dashboard"} replace />
-            ) : (
-              <Login />
-            )
-          }
-        />
-        <Route
-          path="/signup"
-          element={
-            isAuthenticated ? (
-              <Navigate to={user?.role === "DOCTOR" ? "/doctor/dashboard" : "/patient/dashboard"} replace />
-            ) : (
-              <Signup />
-            )
-          }
-        />
+          {/* Public routes */}
+          <Route
+            path="/login"
+            element={
+              isAuthenticated ? (
+                <Navigate to={user?.role === "DOCTOR" ? "/doctor/dashboard" : "/patient/dashboard"} replace />
+              ) : (
+                <Login />
+              )
+            }
+          />
+          <Route
+            path="/signup"
+            element={
+              isAuthenticated ? (
+                <Navigate to={user?.role === "DOCTOR" ? "/doctor/dashboard" : "/patient/dashboard"} replace />
+              ) : (
+                <Signup />
+              )
+            }
+          />
 
-        {/* Doctor routes */}
-        <Route path="/doctor/dashboard" element={<ProtectedRoute role="DOCTOR"><DoctorDashboard /></ProtectedRoute>} />
-        <Route path="/doctor/patients" element={<ProtectedRoute role="DOCTOR"><PatientList /></ProtectedRoute>} />
-        <Route path="/doctor/patients/:id" element={<ProtectedRoute role="DOCTOR"><PatientDetail /></ProtectedRoute>} />
-        <Route path="/doctor/appointments" element={<ProtectedRoute role="DOCTOR"><DoctorAppointments /></ProtectedRoute>} />
-        <Route path="/doctor/prescriptions" element={<ProtectedRoute role="DOCTOR"><DoctorPrescriptions /></ProtectedRoute>} />
+          <Route path="/forgot-password" element={<PasswordRecovery key="request" />} />
+          <Route path="/reset-password" element={<PasswordRecovery key="reset" resetting />} />
+          <Route path="/verify-email-pending" element={<EmailVerificationPending />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
 
-        {/* Patient routes */}
-        <Route path="/patient/dashboard" element={<ProtectedRoute role="PATIENT"><PatientDashboard /></ProtectedRoute>} />
-        <Route path="/patient/appointments" element={<ProtectedRoute role="PATIENT"><MyAppointments /></ProtectedRoute>} />
-        <Route path="/patient/prescriptions" element={<ProtectedRoute role="PATIENT"><MyPrescriptions /></ProtectedRoute>} />
-        <Route path="/patient/history" element={<ProtectedRoute role="PATIENT"><MyHistory /></ProtectedRoute>} />
-        <Route path="/patient/symptom-checker" element={<ProtectedRoute role="PATIENT"><SymptomChecker /></ProtectedRoute>} />
-        <Route path="/patient/report-analyzer" element={<ProtectedRoute role="PATIENT"><ReportAnalyzer /></ProtectedRoute>} />
-        <Route path="/patient/profile" element={<ProtectedRoute role="PATIENT"><Profile /></ProtectedRoute>} />
+          {/* Doctor routes */}
+          <Route path="/doctor/dashboard" element={<ProtectedRoute role="DOCTOR"><DoctorDashboard /></ProtectedRoute>} />
+          <Route path="/doctor/patients" element={<ProtectedRoute role="DOCTOR"><PatientList /></ProtectedRoute>} />
+          <Route path="/doctor/patients/:id" element={<ProtectedRoute role="DOCTOR"><PatientDetail /></ProtectedRoute>} />
+          <Route path="/doctor/appointments" element={<ProtectedRoute role="DOCTOR"><DoctorAppointments /></ProtectedRoute>} />
+          <Route path="/doctor/prescriptions" element={<ProtectedRoute role="DOCTOR"><DoctorPrescriptions /></ProtectedRoute>} />
 
-        {/* Default redirect */}
-        <Route
-          path="*"
-          element={
-            <Navigate to={isAuthenticated ? (user?.role === "DOCTOR" ? "/doctor/dashboard" : "/patient/dashboard") : "/login"} replace />
-          }
-        />
-      </Routes>
+          {/* Patient routes */}
+          <Route path="/patient/dashboard" element={<ProtectedRoute role="PATIENT"><PatientDashboard /></ProtectedRoute>} />
+          <Route path="/patient/appointments" element={<ProtectedRoute role="PATIENT"><MyAppointments /></ProtectedRoute>} />
+          <Route path="/patient/prescriptions" element={<ProtectedRoute role="PATIENT"><MyPrescriptions /></ProtectedRoute>} />
+          <Route path="/patient/history" element={<ProtectedRoute role="PATIENT"><MyHistory /></ProtectedRoute>} />
+          <Route path="/patient/symptom-checker" element={<ProtectedRoute role="PATIENT"><SymptomChecker /></ProtectedRoute>} />
+          <Route path="/patient/report-analyzer" element={<ProtectedRoute role="PATIENT"><ReportAnalyzer /></ProtectedRoute>} />
+          <Route path="/patient/profile" element={<ProtectedRoute role="PATIENT"><Profile /></ProtectedRoute>} />
+
+          {/* Default redirect */}
+          <Route
+            path="*"
+            element={
+              <Navigate to={isAuthenticated ? (user?.role === "DOCTOR" ? "/doctor/dashboard" : "/patient/dashboard") : "/login"} replace />
+            }
+          />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

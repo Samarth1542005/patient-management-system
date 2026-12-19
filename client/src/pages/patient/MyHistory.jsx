@@ -7,11 +7,11 @@ import useAuthStore from "../../store/authStore";
 
 function SeverityBadge({ severity }) {
   const styles = {
-    MILD: { background: "#ecfdf5", color: "#059669" },
-    MODERATE: { background: "#fffbeb", color: "#d97706" },
-    SEVERE: { background: "#fef2f2", color: "#dc2626" },
+    MILD: { background: "var(--color-success-bg)", color: "var(--color-success)" },
+    MODERATE: { background: "var(--color-warning-bg)", color: "var(--color-warning)" },
+    SEVERE: { background: "var(--color-error-bg)", color: "var(--color-error)" },
   };
-  const s = styles[severity] || { background: "#f8fafc", color: "#64748b" };
+  const s = styles[severity] || { background: "var(--color-bg-subtle)", color: "var(--color-text-secondary)" };
   return (
     <span className="status-badge" style={{ background: s.background, color: s.color }}>
       {severity}
@@ -39,15 +39,15 @@ export default function MyHistory() {
       }
     };
     fetchHistory();
-  }, []);
+  }, [user?.patient?.id]);
 
   if (loading) {
     return (
-      <PageWrapper title="My Health History">
+      <PageWrapper title="Medical history">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "16rem" }}>
           <div style={{
             width: "32px", height: "32px",
-            border: "3px solid #2563eb", borderTopColor: "transparent",
+            border: "3px solid var(--color-primary)", borderTopColor: "transparent",
             borderRadius: "50%", animation: "spin 0.8s linear infinite",
           }} />
         </div>
@@ -63,7 +63,7 @@ export default function MyHistory() {
   ];
 
   return (
-    <PageWrapper title="My Health History" subtitle="Your medical conditions and vital signs over time">
+    <PageWrapper title="Medical history" subtitle="Your medical conditions and vital signs over time">
 
       {/* Tabs */}
       <div className="tab-bar" style={{ marginBottom: "1.5rem" }}>
@@ -89,28 +89,27 @@ export default function MyHistory() {
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             {medicalHistory?.length === 0 ? (
               <div className="card empty-state">
-                <div className="empty-state-icon"><Heart size={22} color="#94a3b8" /></div>
+                <div className="empty-state-icon"><Heart size={22} /></div>
                 <h3>No medical conditions recorded</h3>
                 <p>Your doctor will add conditions here</p>
               </div>
-            ) : medicalHistory?.map((item, i) => (
+            ) : medicalHistory?.map((item) => (
               <div key={item.id} className="card" style={{
                 padding: "1.25rem 1.5rem",
-                display: "flex", alignItems: "flex-start", justifyContent: "space-between",
-                animation: `fadeIn 0.35s ease-out ${i * 50}ms both`,
+                display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "12px",
               }}>
                 <div>
-                  <p style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.95rem" }}>{item.condition}</p>
+                  <p style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.95rem" }}>{item.condition}</p>
                   <div style={{ display: "flex", gap: "16px", marginTop: "6px" }}>
-                    <p style={{ fontSize: "0.8rem", color: "#94a3b8" }}>
+                    <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
                       Diagnosed: {formatDate(item.diagnosedAt)}
                     </p>
-                    <p style={{ fontSize: "0.8rem", color: item.resolvedAt ? "#059669" : "#d97706" }}>
+                    <p style={{ fontSize: "0.8rem", color: item.resolvedAt ? "var(--color-success)" : "var(--color-warning)" }}>
                       {item.resolvedAt ? `Resolved: ${formatDate(item.resolvedAt)}` : "Ongoing"}
                     </p>
                   </div>
                   {item.notes && (
-                    <p style={{ fontSize: "0.84rem", color: "#64748b", marginTop: "8px" }}>{item.notes}</p>
+                    <p style={{ fontSize: "0.84rem", color: "var(--color-text-secondary)", marginTop: "8px" }}>{item.notes}</p>
                   )}
                 </div>
                 <SeverityBadge severity={item.severity} />
@@ -121,7 +120,7 @@ export default function MyHistory() {
 
         {/* Vital Signs */}
         {activeTab === "vitals" && (
-          <div className="card" style={{ overflow: "hidden" }}>
+          <div className="card table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -135,7 +134,7 @@ export default function MyHistory() {
                   <tr>
                     <td colSpan={6}>
                       <div className="empty-state">
-                        <div className="empty-state-icon"><Activity size={22} color="#94a3b8" /></div>
+                        <div className="empty-state-icon"><Activity size={22} /></div>
                         <h3>No vital signs recorded</h3>
                         <p>Your doctor will record vitals during visits</p>
                       </div>
@@ -143,18 +142,18 @@ export default function MyHistory() {
                   </tr>
                 ) : vitalSigns?.map((v) => (
                   <tr key={v.id}>
-                    <td style={{ color: "#64748b", fontSize: "0.8rem" }}>{formatDateTime(v.recordedAt)}</td>
+                    <td style={{ color: "var(--color-text-secondary)", fontSize: "0.8rem" }}>{formatDateTime(v.recordedAt)}</td>
                     <td>
                       <span style={{
-                        fontWeight: "600", color: "#0f172a",
-                        background: "#f8fafc", padding: "3px 10px",
+                        fontWeight: "600", color: "var(--color-text)",
+                        background: "var(--color-bg-subtle)", padding: "3px 10px",
                         borderRadius: "6px", fontSize: "0.84rem",
                       }}>{v.bloodPressure || "—"}</span>
                     </td>
-                    <td style={{ color: "#0f172a" }}>{v.heartRate ? `${v.heartRate} bpm` : "—"}</td>
-                    <td style={{ color: "#0f172a" }}>{v.temperature ? `${v.temperature}°C` : "—"}</td>
-                    <td style={{ color: "#0f172a" }}>{v.weight ? `${v.weight} kg` : "—"}</td>
-                    <td style={{ color: "#0f172a" }}>{v.oxygenSat ? `${v.oxygenSat}%` : "—"}</td>
+                    <td style={{ color: "var(--color-text)" }}>{v.heartRate ? `${v.heartRate} bpm` : "—"}</td>
+                    <td style={{ color: "var(--color-text)" }}>{v.temperature ? `${v.temperature}°C` : "—"}</td>
+                    <td style={{ color: "var(--color-text)" }}>{v.weight ? `${v.weight} kg` : "—"}</td>
+                    <td style={{ color: "var(--color-text)" }}>{v.oxygenSat ? `${v.oxygenSat}%` : "—"}</td>
                   </tr>
                 ))}
               </tbody>

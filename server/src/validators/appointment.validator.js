@@ -2,9 +2,13 @@ const { z } = require("zod");
 
 const createAppointmentSchema = z.object({
   doctorId: z.string().uuid("Invalid doctor ID"),
-  date: z.string().min(1, "Date is required"),
-  time: z.string().min(1, "Time is required"),
-  reason: z.string().optional(),
+  date: z.iso.datetime({ offset: true }),
+  reason: z.string().trim().min(1, "A reason is required"),
+});
+
+const availabilityQuery = z.object({
+  doctorId: z.string().uuid(),
+  start: z.iso.date().optional(),
 });
 
 const updateAppointmentSchema = z.object({
@@ -12,4 +16,4 @@ const updateAppointmentSchema = z.object({
   notes: z.string().optional(),
 });
 
-module.exports = { createAppointmentSchema, updateAppointmentSchema };
+module.exports = { availabilityQuery, createAppointmentSchema, updateAppointmentSchema };

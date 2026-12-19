@@ -1,9 +1,23 @@
 import { create } from "zustand";
 
+function readSession() {
+  const token = localStorage.getItem("token");
+  let user;
+  try {
+    user = JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    // A partially written session should allow a fresh sign-in.
+  }
+  if (token && ["DOCTOR", "PATIENT"].includes(user?.role)) {
+    return { token, user, isAuthenticated: true };
+  }
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  return { token: null, user: null, isAuthenticated: false };
+}
+
 const useAuthStore = create((set) => ({
-  token: localStorage.getItem("token") || null,
-  user: JSON.parse(localStorage.getItem("user") || "null"),
-  isAuthenticated: !!localStorage.getItem("token"),
+  ...readSession(),
 
   setAuth: (token, user) => {
     localStorage.setItem("token", token);

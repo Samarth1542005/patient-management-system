@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react";
+import Modal from "../../components/shared/Modal";
+import { useSearchParams } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
 import { CalendarDays, Clock, CheckCircle, XCircle, CalendarClock, Plus, Trash2 } from "lucide-react";
 import PageWrapper from "../../components/layout/PageWrapper";
 import { getDoctorAppointments, updateAppointmentStatus, suggestSlots } from "../../api/appointments";
-import { formatDateTime, getStatusColor } from "../../lib/utils";
+import { formatAppointmentTime, getStatusColor } from "../../lib/utils";
 
 const filters = [
   { label: "All", value: "" },
@@ -16,7 +18,8 @@ const filters = [
 export default function DoctorAppointments() {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("");
+  const [params, setParams] = useSearchParams();
+  const statusFilter = filters.find(f => f.value === params.get("status"))?.value || "";
   const [updating, setUpdating] = useState(null);
 
   // Modal state
@@ -27,7 +30,7 @@ export default function DoctorAppointments() {
   const [suggesting, setSuggesting] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
-  const fetchAppointments = async () => {
+  const fetchAppointments = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getDoctorAppointments(statusFilter ? { status: statusFilter } : {});
@@ -37,9 +40,9 @@ export default function DoctorAppointments() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter]);
 
-  useEffect(() => { fetchAppointments(); }, [statusFilter]);
+  useEffect(() => { fetchAppointments(); }, [fetchAppointments]);
 
   const handleStatusUpdate = async (id, status) => {
     setUpdating(id);
@@ -99,29 +102,13 @@ export default function DoctorAppointments() {
   return (
     <PageWrapper title="Appointments" subtitle="Manage and update patient appointments">
 
-      {/* Filter Pills */}
-      <div style={{ display: "flex", gap: "8px", marginBottom: "1.5rem", flexWrap: "wrap" }}>
-        {filters.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setStatusFilter(f.value)}
-            style={{
-              padding: "8px 16px",
-              borderRadius: "10px",
-              fontSize: "0.84rem",
-              fontWeight: "700",
-              border: statusFilter === f.value ? "none" : "1.5px solid #e2e8f0",
-              background: statusFilter === f.value ? "#0f172a" : "white",
-              color: statusFilter === f.value ? "white" : "#64748b",
-              cursor: "pointer",
-              fontFamily: "inherit",
-              transition: "all 0.15s ease",
-              boxShadow: statusFilter === f.value ? "0 2px 8px rgba(0,0,0,0.15)" : "none",
-            }}
-          >
-            {f.label}
-          </button>
-        ))}
+      <select className="form-input status-select filter-note" aria-label="Filter appointments" value={statusFilter}
+        onChange={e=>setParams(e.target.value ? {status:e.target.value} : {})}>
+        {filters.map(f=><option key={f.value} value={f.value}>{f.value ? f.label : "All appointments"}</option>)}
+      </select>
+      <div className="tab-bar status-tabs filter-note">
+        {filters.map(f => <button key={f.value} className={statusFilter === f.value ? "tab-btn active" : "tab-btn"}
+          aria-pressed={statusFilter === f.value} onClick={() => setParams(f.value ? {status:f.value} : {})}>{f.label}</button>)}
       </div>
 
       {/* Appointments */}
@@ -129,72 +116,63 @@ export default function DoctorAppointments() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "16rem" }}>
           <div style={{
             width: "32px", height: "32px",
-            border: "3px solid #2563eb", borderTopColor: "transparent",
+            border: "3px solid var(--color-primary)", borderTopColor: "transparent",
             borderRadius: "50%", animation: "spin 0.8s linear infinite",
           }} />
         </div>
       ) : appointments.length === 0 ? (
         <div className="card empty-state">
           <div className="empty-state-icon">
-            <CalendarDays size={24} color="#94a3b8" />
+            <CalendarDays size={24} color="var(--color-text-muted)" />
           </div>
           <h3>No appointments found</h3>
           <p>Try changing the filter above</p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {appointments.map((appt, i) => (
+          {appointments.map((appt) => (
             <div key={appt.id} className="card" style={{
               padding: "1.25rem 1.5rem",
-              animation: `fadeIn 0.35s ease-out ${i * 40}ms both`,
             }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div className="card-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                  <div className="avatar avatar-md" style={{ background: "#eff6ff", color: "#2563eb" }}>
+                  <div className="avatar avatar-md" style={{ background: "var(--color-primary-light)", color: "var(--color-primary)" }}>
                     {appt.patient?.name?.[0]}
                   </div>
                   <div>
-                    <p style={{ fontWeight: "700", color: "#0f172a", fontSize: "0.95rem" }}>{appt.patient?.name}</p>
-                    <p style={{ fontSize: "0.84rem", color: "#64748b", marginTop: "3px" }}>{appt.reason}</p>
+                    <p style={{ fontWeight: "700", color: "var(--color-text)", fontSize: "0.95rem" }}>{appt.patient?.name}</p>
+                    <p style={{ fontSize: "0.84rem", color: "var(--color-text-secondary)", marginTop: "3px" }}>{appt.reason}</p>
                     <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "6px" }}>
-                      <Clock size={12} color="#94a3b8" />
-                      <p style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{formatDateTime(appt.date)}</p>
+                      <Clock size={12} color="var(--color-text-muted)" />
+                      <p style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>{formatAppointmentTime(appt.date)}</p>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div className="card-actions" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                   <span className={`status-badge ${getStatusColor(appt.status)}`}>
-                    {appt.status}
+                    {appt.status?.toLowerCase()}
                   </span>
 
                   {appt.status === "PENDING" && (
-                    <div style={{ display: "flex", gap: "8px" }}>
+                    <div className="visit-actions">
                       <button
                         onClick={() => handleStatusUpdate(appt.id, "CONFIRMED")}
                         disabled={updating === appt.id}
                         className="btn btn-primary"
-                        style={{ padding: "6px 14px", fontSize: "0.75rem", borderRadius: "9px" }}
                       >
                         <CheckCircle size={13} /> Confirm
                       </button>
                       <button
                         onClick={() => openModal(appt)}
-                        className="btn"
-                        style={{
-                          padding: "6px 14px", fontSize: "0.75rem", borderRadius: "9px",
-                          background: "#f0f9ff", color: "#0369a1",
-                          border: "1.5px solid #bae6fd", fontFamily: "inherit",
-                          cursor: "pointer", display: "flex", alignItems: "center", gap: "5px",
-                        }}
+                        className="btn btn-outline"
                       >
-                        <CalendarClock size={13} /> Suggest Slots
+                        <CalendarClock size={13} /> Suggest slots
                       </button>
                       <button
                         onClick={() => handleStatusUpdate(appt.id, "CANCELLED")}
                         disabled={updating === appt.id}
                         className="btn btn-danger"
-                        style={{ padding: "6px 14px", fontSize: "0.75rem", borderRadius: "9px" }}
                       >
                         <XCircle size={13} /> Cancel
                       </button>
@@ -206,17 +184,16 @@ export default function DoctorAppointments() {
                       onClick={() => handleStatusUpdate(appt.id, "COMPLETED")}
                       disabled={updating === appt.id}
                       className="btn btn-success"
-                      style={{ padding: "6px 14px", fontSize: "0.75rem", borderRadius: "9px" }}
                     >
-                      <CheckCircle size={13} /> Mark Complete
+                      <CheckCircle size={13} /> Mark complete
                     </button>
                   )}
                 </div>
               </div>
 
               {appt.notes && (
-                <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid #f1f5f9" }}>
-                  <p style={{ fontSize: "0.84rem", color: "#64748b", background: "#f8fafc", borderRadius: "10px", padding: "10px 14px" }}>{appt.notes}</p>
+                <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid var(--color-border-light)" }}>
+                  <p style={{ fontSize: "0.84rem", color: "var(--color-text-secondary)", background: "var(--color-bg-subtle)", borderRadius: "10px", padding: "10px 14px" }}>{appt.notes}</p>
                 </div>
               )}
             </div>
@@ -224,32 +201,22 @@ export default function DoctorAppointments() {
         </div>
       )}
 
-      {/* Suggest Slots Modal */}
+      {/* Suggest slots Modal */}
       {modalOpen && (
-        <div style={{
-          position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          zIndex: 1000, padding: "1rem",
-        }}>
-          <div style={{
-            background: "white", borderRadius: "16px", padding: "2rem",
-            width: "100%", maxWidth: "480px",
-            boxShadow: "0 20px 60px rgba(0,0,0,0.2)",
-            animation: "fadeIn 0.2s ease-out",
-          }}>
+        <Modal label="Suggest new times" width={480} onDismiss={closeModal}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
               <div>
-                <h3 style={{ margin: 0, color: "#0f172a", fontSize: "1.1rem", fontWeight: "700" }}>Suggest New Slots</h3>
-                <p style={{ margin: "4px 0 0", fontSize: "0.84rem", color: "#64748b" }}>
+                <h3 style={{ margin: 0, color: "var(--color-text)", fontSize: "1.1rem", fontWeight: "700" }}>Suggest New Slots</h3>
+                <p style={{ margin: "4px 0 0", fontSize: "0.84rem", color: "var(--color-text-secondary)" }}>
                   For {selectedAppt?.patient?.name}
                 </p>
               </div>
-              <button onClick={closeModal} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.4rem", color: "#94a3b8" }}>✕</button>
+              <button onClick={closeModal} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.4rem", color: "var(--color-text-muted)" }} aria-label="Close dialog">×</button>
             </div>
 
             {/* Slot Inputs */}
             <div style={{ marginBottom: "1rem" }}>
-              <label style={{ fontSize: "0.84rem", fontWeight: "600", color: "#374151", display: "block", marginBottom: "8px" }}>
+              <label style={{ fontSize: "0.84rem", fontWeight: "600", color: "var(--color-text)", display: "block", marginBottom: "8px" }}>
                 Available Slots
               </label>
               {slots.map((slot, i) => (
@@ -258,17 +225,12 @@ export default function DoctorAppointments() {
                     type="text"
                     value={slot}
                     onChange={(e) => handleSlotChange(i, e.target.value)}
-                    placeholder="e.g. 2026-04-10 10:00 AM"
-                    style={{
-                      flex: 1, padding: "10px 14px", borderRadius: "10px",
-                      border: "1.5px solid #e2e8f0", fontSize: "0.84rem",
-                      fontFamily: "inherit", outline: "none",
-                    }}
+                    placeholder="e.g. 2026-04-10 10:00 AM" className="form-input" aria-label={"Available slot "+(i+1)}
                   />
                   {slots.length > 1 && (
                     <button
-                      onClick={() => removeSlot(i)}
-                      style={{ background: "#fef2f2", border: "none", borderRadius: "10px", padding: "0 12px", cursor: "pointer", color: "#ef4444" }}
+                      onClick={() => removeSlot(i)} aria-label="Remove slot"
+                      style={{ background: "var(--color-error-bg)", border: "none", borderRadius: "10px", padding: "0 12px", cursor: "pointer", color: "var(--color-error)" }}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -279,9 +241,9 @@ export default function DoctorAppointments() {
                 onClick={addSlot}
                 style={{
                   display: "flex", alignItems: "center", gap: "6px",
-                  background: "none", border: "1.5px dashed #cbd5e1",
+                  background: "none", border: "1.5px dashed var(--input-border)",
                   borderRadius: "10px", padding: "8px 14px",
-                  fontSize: "0.84rem", color: "#64748b", cursor: "pointer",
+                  fontSize: "0.84rem", color: "var(--color-text-secondary)", cursor: "pointer",
                   fontFamily: "inherit", width: "100%", justifyContent: "center",
                   marginTop: "4px",
                 }}
@@ -292,57 +254,39 @@ export default function DoctorAppointments() {
 
             {/* Doctor Message */}
             <div style={{ marginBottom: "1.5rem" }}>
-              <label style={{ fontSize: "0.84rem", fontWeight: "600", color: "#374151", display: "block", marginBottom: "8px" }}>
-                Message to Patient <span style={{ color: "#94a3b8", fontWeight: "400" }}>(optional)</span>
+              <label style={{ fontSize: "0.84rem", fontWeight: "600", color: "var(--color-text)", display: "block", marginBottom: "8px" }}>
+                Message to Patient <span style={{ color: "var(--color-text-muted)", fontWeight: "400" }}>(optional)</span>
               </label>
               <textarea
                 value={doctorMessage}
                 onChange={(e) => setDoctorMessage(e.target.value)}
                 placeholder="e.g. Please choose a slot that works for you."
-                rows={3}
-                style={{
-                  width: "100%", padding: "10px 14px", borderRadius: "10px",
-                  border: "1.5px solid #e2e8f0", fontSize: "0.84rem",
-                  fontFamily: "inherit", outline: "none", resize: "vertical",
-                  boxSizing: "border-box",
-                }}
+                rows={3} className="form-input" aria-label="Message to patient"
               />
             </div>
 
             {successMsg && (
-              <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "10px", padding: "10px 14px", marginBottom: "1rem" }}>
-                <p style={{ margin: 0, color: "#15803d", fontSize: "0.84rem", fontWeight: "600" }}>✅ {successMsg}</p>
+              <div style={{ background: "var(--color-success-bg)", border: "1px solid var(--color-border)", borderRadius: "10px", padding: "10px 14px", marginBottom: "1rem" }}>
+                <p style={{ margin: 0, color: "var(--color-success)", fontSize: "0.84rem", fontWeight: "600" }}>{successMsg}</p>
               </div>
             )}
 
             <div style={{ display: "flex", gap: "10px" }}>
               <button
                 onClick={closeModal}
-                style={{
-                  flex: 1, padding: "10px", borderRadius: "10px",
-                  border: "1.5px solid #e2e8f0", background: "white",
-                  color: "#64748b", fontFamily: "inherit", fontSize: "0.84rem",
-                  fontWeight: "600", cursor: "pointer",
-                }}
+                className="btn btn-outline"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSuggestSlots}
                 disabled={suggesting || slots.every((s) => s.trim() === "")}
-                style={{
-                  flex: 2, padding: "10px", borderRadius: "10px",
-                  border: "none", background: "#2563eb",
-                  color: "white", fontFamily: "inherit", fontSize: "0.84rem",
-                  fontWeight: "600", cursor: "pointer",
-                  opacity: suggesting ? 0.7 : 1,
-                }}
+                className="btn btn-primary"
               >
                 {suggesting ? "Sending..." : "Send Slot Suggestions"}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
     </PageWrapper>

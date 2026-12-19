@@ -12,14 +12,17 @@ const verifyToken = async (req, res, next) => {
   try {
     const { data, error } = await supabase.auth.getUser(token);
 
-    if (error || !data.user) {
-      return sendError(res, 403, "Invalid or expired token.");
+    if (error && (!error.status || error.status >= 500 || error.status === 429)) {
+      return sendError(res, 503, "Unable to verify the session right now. Please retry.");
+    }
+    if (error || !data?.user) {
+      return sendError(res, 401, "Invalid or expired token.");
     }
 
     req.user = data.user;
     next();
   } catch (err) {
-    return sendError(res, 403, "Invalid or expired token.");
+    return sendError(res, 503, "Unable to verify the session right now. Please retry.");
   }
 };
 
