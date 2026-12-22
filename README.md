@@ -102,6 +102,16 @@ A full-stack healthcare management platform built with **React**, **Node.js**, *
 | Supabase | Database + Auth |
 | UptimeRobot | Backend uptime monitoring |
 
+### Supabase database health check
+
+Supabase Cron runs `medicare-database-health` every six hours at 02:48, 08:48, 14:48 and 20:48 UTC. It requests zero rows from the Doctor table through the project's Data API. The job fails if the response isn't HTTP 200 with an empty array. It runs independently of Render and your computer.
+
+Check runs or disable the job in **Supabase Dashboard → Integrations → Cron → Jobs**. To remove the schedule, run `select cron.unschedule('medicare-database-health');` in the SQL Editor.
+
+To recreate it on a new Supabase project after Prisma migrations, store the project URL (without a trailing slash) as `medicare_health_url` and the public anon or publishable key as `medicare_health_anon_key` in Supabase Vault. Run [scripts/supabase-health.sql](scripts/supabase-health.sql) in the SQL Editor. The script assumes the HTTP extension is uninstalled or already installed in the private `medicare_health` schema. Keep the Vault key current if you rotate it.
+
+This is a best-effort measure on the [Supabase Free plan](https://supabase.com/docs/guides/platform/free-project-pausing). If the project pauses, resume it from the dashboard. Cron cannot run while the database is paused.
+
 ---
 
 ## 📁 Project Structure
